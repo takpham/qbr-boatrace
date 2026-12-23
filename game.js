@@ -1,0 +1,565 @@
+"use strict";
+
+const crypto = require("node:crypto");
+
+const SHIP_DEFS = [
+  { name: "S.S. Hotfix", color: "#e24b3b", sail: "#e24b3b" },
+  { name: "H.M.S. Agile", color: "#f0c431", sail: "#f0c431" },
+  { name: "M.V. Tech Debt", color: "#7dcea0", sail: "#7dcea0" },
+  { name: "S.S. Vibe Code", color: "#a978e8", sail: "#a978e8" },
+  { name: "U.S.S. Deploy Friday", color: "#f08a4b", sail: "#f08a4b" },
+  { name: "R.M.S. Scope Creep", color: "#5dade2", sail: "#5dade2" },
+  { name: "S.S. Standup", color: "#f28bb0", sail: "#f28bb0" },
+  { name: "H.M.S. Rollback", color: "#8bc34a", sail: "#8bc34a" },
+  { name: "M.V. Pager Duty", color: "#ef6b5a", sail: "#ef6b5a" },
+  { name: "S.S. Canary", color: "#f6d34a", sail: "#f6d34a" },
+  { name: "U.S.S. Blue Green", color: "#4ecdc4", sail: "#4ecdc4" },
+  { name: "R.M.S. Legacy", color: "#d4a574", sail: "#d4a574" },
+];
+
+const CHARACTERS = [
+  { id: "captain", title: "Captain Prod", glyph: "⚓" },
+  { id: "patcher", title: "Chief Patcher", glyph: "🔧" },
+  { id: "vibe", title: "10x Vibe Coder", glyph: "✨" },
+  { id: "sre", title: "SRE Bosun", glyph: "🛟" },
+  { id: "ai", title: "AI First Mate", glyph: "🤖" },
+  { id: "nav", title: "Principal Navigator", glyph: "🧭" },
+  { id: "qa", title: "QA Lookout", glyph: "🔭" },
+  { id: "gunner", title: "Hotfix Gunner", glyph: "💥" },
+];
+
+const DEFAULT_NAMES = [
+  "Salty Commit",
+  "Byte Buccaneer",
+  "Patch Pirate",
+  "Logbook Lou",
+  "Kanban Kid",
+  "Rollback Rita",
+  "Standup Sam",
+  "Cache Carl",
+  "Proxy Pam",
+  "Daemon Dan",
+  "Sprint Sprite",
+  "Null Pointer Ned",
+];
+
+const LEAK_LINES = [
+  "P1 Leak: Unreviewed PR!",
+  "Vibe-coded straight to prod!",
+  "AI hallucinated a dependency!",
+  "Friday 5pm hotfix!",
+  "Merge conflict breached the hull!",
+  "Skipped staging — again!",
+  "The linter filed a complaint!",
+  "Prod is the new staging!",
+  "YOLO deploy sprung a seam!",
+  "Feature flag left wide open!",
+];
+
+const TURBO_LINES = [
+  "AI TURBO: confidently shipping, twice as fast!",
+  "AI TURBO engaged — hold onto the changelog!",
+  "The model says this is fine. It is not fine.",
+  "AI TURBO: 2x speed, 2x leaks, zero regrets!",
+];
+
+const RULES = {
+  crewSize: 4,
+  roundMs: 90_000,
+  shipCooldownMs: 520,
+  patchCooldownMs: 460,
+  shipDistance: 0.7,
+  turboMultiplier: 2,
+  leakChance: 0.2,
+  turboLeakMultiplier: 2,
+  maxLeaks: 6,
+  waterPerLeakPerSec: 1.85,
+  waterDrainPerSec: 1.1,
+  patchWaterRelief: 9,
+  turboMs: 10_000,
+  turboUses: 2,
+  sinkAt: 100,
+  finishAt: 100,
+  maxPlayers: 48,
+};
+
+function cleanName(raw) {
+  const text = String(raw ?? "")
+    .replace(/[<>&"'`\\]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 18);
+  return text;
+}
+
+function pick(list, random) {
+  return list[Math.floor(random() * list.length) % list.length];
+}
+
+function clamp(n, min, max) {
+  return Math.max(min, Math.min(max, n));
+}
+
+function createGame(options = {}) {
+  const now = options.now || (() => Date.now());
+  const random = options.random || Math.random;
+  const roundMs = options.roundMs || RULES.roundMs;
+  const idFactory = options.idFactory || (() => cryptoRandom());
+
+  let phase = "lobby";
+  let round = 1;
+  let startedAt = 0;
+  let endsAt = 0;
+  let winnerId = null;
+  let endReason = null;
+  let ships = [];
+  let players = new Map();
+  let alerts = [];
+  let alertSeq = 1;
+  let nameSeq = 1;
+
+  function cryptoRandom() {
+    return crypto.randomBytes(24).toString("hex");
+  }
+
+  function pushAlert(kind, text, shipId) {
+    const alert = { id: alertSeq++, kind, text, shipId: shipId || null, at: now() };
+    alerts.push(alert);
+    if (alerts.length > 12) alerts.shift();
+    return alert;
+  }
+
+  function shipById(id) {
+    return ships.find((ship) => ship.id === id) || null;
+  }
+
+  function publicPlayer(player) {
+    return {
+      id: player.id,
+      name: player.name,
+      character: player.character,
+      shipId: player.shipId,
+      connected: player.connected,
+      test: Boolean(player.test),
+    };
+  }
+
+  function ensureShipForSeat() {
+    const open = ships.find((ship) => ship.crew.length < RULES.crewSize);
+    if (open) return open;
+    const index = ships.length;
+    const def = SHIP_DEFS[index % SHIP_DEFS.length];
+    const ship = {
+      id: `ship-${index + 1}`,
+      number: index + 1,
+      name: index < SHIP_DEFS.length ? def.name : `${def.name} ${Math.floor(index / SHIP_DEFS.length) + 1}`,
+      color: def.color,
+      sail: def.sail,
+      crew: [],
+      distance: 0,
+      water: 0,
+      leaks: [],
+      turboUntil: 0,
+      turboUsesLeft: RULES.turboUses,
+      sunk: false,
+      finished: false,
+      finishedAt: 0,
+      stats: { features: 0, patches: 0, turbos: 0, leaks: 0 },
+    };
+    ships.push(ship);
+    return ship;
+  }
+
+  function assignCharacter() {
+    return CHARACTERS[players.size % CHARACTERS.length];
+  }
+
+  function nextDefaultName() {
+    const base = DEFAULT_NAMES[(nameSeq - 1) % DEFAULT_NAMES.length];
+    const name = nameSeq <= DEFAULT_NAMES.length ? base : `${base} ${nameSeq}`;
+    nameSeq += 1;
+    return name;
+  }
+
+  function join({ name, token, test } = {}) {
+    if (token) {
+      const existing = [...players.values()].find((player) => player.token === token);
+      if (existing) {
+        existing.connected = true;
+        return { ok: true, reconnected: true, player: existing };
+      }
+    }
+    if (phase === "racing") {
+      return { ok: false, error: "Race underway — wait for the next boarding call." };
+    }
+    if (players.size >= RULES.maxPlayers) {
+      return { ok: false, error: "The harbor is full." };
+    }
+    const ship = ensureShipForSeat();
+    const character = assignCharacter();
+    const player = {
+      id: idFactory(),
+      token: idFactory() + idFactory(),
+      name: cleanName(name) || nextDefaultName(),
+      character,
+      shipId: ship.id,
+      connected: true,
+      test: Boolean(test),
+      lastShipAt: 0,
+      lastPatchAt: 0,
+    };
+    players.set(player.id, player);
+    ship.crew.push(player.id);
+    return { ok: true, reconnected: false, player, spawnedShip: ship.crew.length === 1 };
+  }
+
+  function setConnected(playerId, connected) {
+    const player = players.get(playerId);
+    if (player) player.connected = connected;
+  }
+
+  function resetRaceStats() {
+    winnerId = null;
+    endReason = null;
+    startedAt = 0;
+    endsAt = 0;
+    alerts = [];
+    for (const ship of ships) {
+      ship.distance = 0;
+      ship.water = 0;
+      ship.leaks = [];
+      ship.turboUntil = 0;
+      ship.turboUsesLeft = RULES.turboUses;
+      ship.sunk = false;
+      ship.finished = false;
+      ship.finishedAt = 0;
+      ship.stats = { features: 0, patches: 0, turbos: 0, leaks: 0 };
+    }
+    for (const player of players.values()) {
+      player.lastShipAt = 0;
+      player.lastPatchAt = 0;
+    }
+  }
+
+  function start() {
+    if (phase === "racing") return { ok: false, error: "Already racing." };
+    if (players.size === 0) return { ok: false, error: "Need at least one crew member." };
+    resetRaceStats();
+    phase = "racing";
+    startedAt = now();
+    endsAt = startedAt + roundMs;
+    pushAlert("start", "The fleet is underway — ship fast, and keep the pumps manned!", null);
+    return { ok: true };
+  }
+
+  function playAgain() {
+    if (ships.length === 0) return { ok: false, error: "No crews to race again." };
+    resetRaceStats();
+    phase = "lobby";
+    round += 1;
+    return { ok: true };
+  }
+
+  function clearRoom() {
+    ships = [];
+    players = new Map();
+    alerts = [];
+    phase = "lobby";
+    round = 1;
+    winnerId = null;
+    endReason = null;
+    startedAt = 0;
+    endsAt = 0;
+    nameSeq = 1;
+    return { ok: true };
+  }
+
+  function addTestCrew() {
+    return join({ name: `Test ${nextDefaultName()}`.slice(0, 18), test: true });
+  }
+
+  function turboActive(ship, t = now()) {
+    return ship.turboUntil > t;
+  }
+
+  function speedFactor(ship) {
+    return clamp(1 - ship.water / 145, 0.32, 1);
+  }
+
+  function maybeFinish(ship) {
+    if (ship.sunk || ship.finished) return;
+    if (ship.distance >= RULES.finishAt) {
+      ship.distance = RULES.finishAt;
+      ship.finished = true;
+      ship.finishedAt = now();
+      if (!winnerId) {
+        winnerId = ship.id;
+        endReason = "finish";
+        phase = "finished";
+        pushAlert("finish", `${ship.name} crossed the 2027 Finish Line!`, ship.id);
+      }
+    }
+  }
+
+  function sinkShip(ship) {
+    if (ship.sunk) return;
+    ship.sunk = true;
+    ship.water = 100;
+    ship.leaks = [];
+    ship.turboUntil = 0;
+    pushAlert("sink", `${ship.name} took on too much water and sank!`, ship.id);
+    const stillGoing = ships.some((item) => !item.sunk && !item.finished);
+    if (!stillGoing && phase === "racing") {
+      finishByTimerOrWipe();
+    }
+  }
+
+  function rankShips() {
+    return [...ships].sort((a, b) => {
+      if (a.finished !== b.finished) return a.finished ? -1 : 1;
+      if (a.sunk !== b.sunk) return a.sunk ? 1 : -1;
+      if (b.distance !== a.distance) return b.distance - a.distance;
+      return a.water - b.water;
+    });
+  }
+
+  function finishByTimerOrWipe() {
+    if (phase !== "racing") return;
+    phase = "finished";
+    const afloat = ships.filter((ship) => !ship.sunk);
+    const pool = afloat.length ? afloat : ships;
+    const ranked = [...pool].sort((a, b) => b.distance - a.distance || a.water - b.water);
+    winnerId = ranked[0] ? ranked[0].id : null;
+    endReason = afloat.length ? "timer" : "wipe";
+    if (winnerId) {
+      const winner = shipById(winnerId);
+      pushAlert(
+        "finish",
+        afloat.length
+          ? `Time! ${winner.name} is furthest along and still afloat.`
+          : `Every hull flooded. ${winner.name} got furthest before sinking.`,
+        winnerId,
+      );
+    }
+  }
+
+  function act(playerId, action) {
+    const player = players.get(playerId);
+    if (!player) return { ok: false, error: "Unknown crew member." };
+    if (phase !== "racing") return { ok: false, error: "The race is not running." };
+    const ship = shipById(player.shipId);
+    if (!ship) return { ok: false, error: "No ship assigned." };
+    if (ship.sunk) return { ok: false, error: "Your ship has sunk." };
+    if (ship.finished) return { ok: false, error: "Your ship already finished." };
+
+    const t = now();
+    if (action === "ship") {
+      if (t - player.lastShipAt < RULES.shipCooldownMs) return { ok: false, error: "cooldown" };
+      player.lastShipAt = t;
+      const turbo = turboActive(ship, t);
+      const gain = RULES.shipDistance * (turbo ? RULES.turboMultiplier : 1) * speedFactor(ship);
+      ship.distance = clamp(ship.distance + gain, 0, RULES.finishAt);
+      ship.stats.features += 1;
+      let chance = RULES.leakChance;
+      if (turbo) chance *= RULES.turboLeakMultiplier;
+      chance = clamp(chance, 0, 0.9);
+      let leaked = false;
+      if (ship.leaks.length < RULES.maxLeaks && random() < chance) {
+        ship.leaks.push({
+          id: idFactory(),
+          x: 18 + random() * 64,
+          y: 42 + random() * 28,
+        });
+        ship.stats.leaks += 1;
+        leaked = true;
+        pushAlert("leak", `${pick(LEAK_LINES, random)} (${ship.name})`, ship.id);
+      }
+      maybeFinish(ship);
+      return { ok: true, leaked, distance: ship.distance };
+    }
+
+    if (action === "patch") {
+      if (t - player.lastPatchAt < RULES.patchCooldownMs) return { ok: false, error: "cooldown" };
+      player.lastPatchAt = t;
+      if (ship.leaks.length === 0 && ship.water <= 0) {
+        return { ok: true, patched: false };
+      }
+      if (ship.leaks.length > 0) ship.leaks.shift();
+      ship.water = clamp(ship.water - RULES.patchWaterRelief, 0, 100);
+      ship.stats.patches += 1;
+      return { ok: true, patched: true };
+    }
+
+    if (action === "turbo") {
+      if (ship.turboUsesLeft <= 0) return { ok: false, error: "No AI Turbo charges left." };
+      if (turboActive(ship, t)) return { ok: false, error: "AI Turbo already running." };
+      ship.turboUsesLeft -= 1;
+      ship.turboUntil = t + RULES.turboMs;
+      ship.stats.turbos += 1;
+      pushAlert("turbo", `${pick(TURBO_LINES, random)} ${ship.name}`, ship.id);
+      return { ok: true };
+    }
+
+    return { ok: false, error: "Unknown action." };
+  }
+
+  function tick(dtMs) {
+    if (phase !== "racing") return;
+    const t = now();
+    const dt = Math.max(0, dtMs) / 1000;
+    for (const ship of ships) {
+      if (ship.sunk || ship.finished) continue;
+      if (ship.leaks.length > 0) {
+        ship.water = clamp(ship.water + ship.leaks.length * RULES.waterPerLeakPerSec * dt, 0, 100);
+      } else if (ship.water > 0) {
+        ship.water = clamp(ship.water - RULES.waterDrainPerSec * dt, 0, 100);
+      }
+      if (ship.water >= RULES.sinkAt) sinkShip(ship);
+    }
+    if (phase === "racing" && t >= endsAt) finishByTimerOrWipe();
+  }
+
+  function statusFor(ship) {
+    if (winnerId === ship.id) return "Winner";
+    if (ship.sunk) return "Sunk";
+    if (ship.finished || ship.distance >= RULES.finishAt) return "Finished";
+    return "Afloat";
+  }
+
+  function takeaway() {
+    if (!winnerId) return "No winner this round — scan in and try the pumps again.";
+    const winner = shipById(winnerId);
+    if (!winner) return "Ship fast, and keep someone on the pumps.";
+    if (winner.sunk) return "Even the furthest ship sank. Next round, patch before you ship.";
+    if (winner.stats.patches >= winner.stats.features && winner.stats.features > 0) {
+      return "The winning crew treated quality like a speed boost.";
+    }
+    if (winner.stats.turbos > 0 && winner.stats.patches > 0) {
+      return "AI Turbo helped, and the patch crew kept the hull dry.";
+    }
+    if (ships.some((ship) => ship.sunk)) {
+      return "Speed without patches sinks ships. The crew that balanced both won.";
+    }
+    return "Ship fast, don't sink — features move you, patches keep you afloat.";
+  }
+
+  function snapshot() {
+    const t = now();
+    const timeLeft = phase === "racing" ? Math.max(0, endsAt - t) : phase === "lobby" ? roundMs : 0;
+    return {
+      phase,
+      round,
+      roundMs,
+      timeLeft,
+      winnerId,
+      endReason,
+      takeaway: phase === "finished" ? takeaway() : "",
+      crewSize: RULES.crewSize,
+      ships: ships.map((ship) => ({
+        id: ship.id,
+        number: ship.number,
+        name: ship.name,
+        color: ship.color,
+        sail: ship.sail,
+        distance: Math.round(ship.distance * 10) / 10,
+        water: Math.round(ship.water * 10) / 10,
+        leaks: ship.leaks.map((leak) => ({ id: leak.id, x: leak.x, y: leak.y })),
+        leakCount: ship.leaks.length,
+        turbo: turboActive(ship, t),
+        turboMsLeft: Math.max(0, ship.turboUntil - t),
+        turboUsesLeft: ship.turboUsesLeft,
+        sunk: ship.sunk,
+        finished: ship.finished,
+        status: phase === "finished" ? statusFor(ship) : ship.sunk ? "Sunk" : ship.finished ? "Finished" : "Racing",
+        stats: { ...ship.stats },
+        crew: ship.crew.map((id) => publicPlayer(players.get(id))).filter(Boolean),
+      })),
+      playerCount: players.size,
+      alerts: alerts.slice(-6),
+      ranking: phase === "finished" ? rankShips().map((ship) => ship.id) : [],
+    };
+  }
+
+  function privatePlayer(player) {
+    if (!player) return null;
+    return {
+      id: player.id,
+      token: player.token,
+      name: player.name,
+      character: player.character,
+      shipId: player.shipId,
+      connected: player.connected,
+    };
+  }
+
+  function getPlayerByToken(token) {
+    if (!token) return null;
+    return [...players.values()].find((player) => player.token === token) || null;
+  }
+
+  function getPlayer(id) {
+    return players.get(id) || null;
+  }
+
+  function exportState() {
+    return {
+      phase,
+      round,
+      startedAt,
+      endsAt,
+      winnerId,
+      endReason,
+      ships,
+      players: [...players.values()],
+      alerts,
+      alertSeq,
+      nameSeq,
+    };
+  }
+
+  function importState(data) {
+    if (!data || typeof data !== "object") return;
+    phase = data.phase || "lobby";
+    round = Number(data.round) || 1;
+    startedAt = Number(data.startedAt) || 0;
+    endsAt = Number(data.endsAt) || 0;
+    winnerId = data.winnerId || null;
+    endReason = data.endReason || null;
+    ships = Array.isArray(data.ships) ? data.ships : [];
+    players = new Map();
+    if (Array.isArray(data.players)) {
+      for (const p of data.players) {
+        if (p && p.id) players.set(p.id, p);
+      }
+    }
+    alerts = Array.isArray(data.alerts) ? data.alerts : [];
+    alertSeq = Number(data.alertSeq) || 1;
+    nameSeq = Number(data.nameSeq) || 1;
+  }
+
+  return {
+    join,
+    setConnected,
+    start,
+    playAgain,
+    clearRoom,
+    addTestCrew,
+    act,
+    tick,
+    snapshot,
+    privatePlayer,
+    getPlayerByToken,
+    getPlayer,
+    exportState,
+    importState,
+    rules: RULES,
+  };
+}
+
+module.exports = {
+  createGame,
+  SHIP_DEFS,
+  CHARACTERS,
+  RULES,
+  cleanName,
+};

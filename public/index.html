@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>S.S. Production — Ship Fast, Don't Sink</title>
+  <meta name="description" content="A real-time party race for IT crews. Scan in, ship features, patch leaks, and reach the 2027 finish line.">
+  <meta property="og:title" content="S.S. Production">
+  <meta property="og:image" content="/og.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body class="admin">
+  <div class="sky-wash" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <h1 class="brand">S.S. PRODUCTION</h1>
+    <div class="timer-wrap">
+      <span class="burst" aria-hidden="true"></span>
+      <div class="timer" id="timer">01:30</div>
+      <span class="burst" aria-hidden="true"></span>
+    </div>
+    <aside class="join-box">
+      <div class="join-pill">JOIN</div>
+      <img id="qr" alt="QR code to join the race" width="156" height="156">
+      <p class="join-url" id="join-url"></p>
+    </aside>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <main id="stage" class="stage">
+    <div class="sky-scene" aria-hidden="true">
+      <svg class="sun" viewBox="0 0 120 120">
+        <g fill="#F6D34A" stroke="#4A2E1B" stroke-width="4" stroke-linecap="round">
+          <path d="M60 8v14M60 98v14M8 60h14M98 60h14M22 22l10 10M88 88l10 10M98 22L88 32M32 88L22 98"/>
+        </g>
+        <circle cx="60" cy="60" r="28" fill="#F6D34A" stroke="#4A2E1B" stroke-width="4"/>
+        <circle cx="50" cy="56" r="3" fill="#4A2E1B"/>
+        <circle cx="70" cy="56" r="3" fill="#4A2E1B"/>
+        <circle cx="46" cy="66" r="3.2" fill="#F4A7A0"/>
+        <circle cx="74" cy="66" r="3.2" fill="#F4A7A0"/>
+        <path d="M50 70c4 6 16 6 20 0" fill="none" stroke="#4A2E1B" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <svg class="cloud cloud-a" viewBox="0 0 140 70">
+        <path d="M28 48c-12 0-20-8-20-18 0-9 7-16 16-17 3-10 14-16 25-13 6-8 20-8 27 1 12-2 24 6 25 18 10 1 17 9 17 18 0 10-8 18-19 18H28z" fill="#fff" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+      </svg>
+      <svg class="cloud cloud-b" viewBox="0 0 140 70">
+        <path d="M28 48c-12 0-20-8-20-18 0-9 7-16 16-17 3-10 14-16 25-13 6-8 20-8 27 1 12-2 24 6 25 18 10 1 17 9 17 18 0 10-8 18-19 18H28z" fill="#fff" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+      </svg>
+      <svg class="hills" viewBox="0 0 1200 90" preserveAspectRatio="none">
+        <path d="M0 90 V48 C40 18, 90 18, 140 46 C190 16, 250 14, 310 48 C370 12, 450 16, 520 50 C590 18, 670 14, 740 48 C810 16, 890 18, 960 50 C1030 20, 1120 22, 1200 52 V90 Z" fill="#8FBF7A" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <p class="crew-count" id="crew-count">Waiting for the first scan…</p>
+    <div id="ocean" class="ocean">
+      <div class="finish-arch" aria-hidden="true">
+        <div class="arch-top">2027<br>FINISH</div>
+        <div class="lantern"></div>
+      </div>
+    </div>
+  </main>
+
+  <main id="score" class="score" hidden>
+    <div class="score-hero">
+      <p class="eyebrow">End of round</p>
+      <h2 id="winner-line">The fleet is in.</h2>
+      <p id="takeaway" class="takeaway"></p>
+    </div>
+    <div class="score-table-wrap">
+      <table class="score-table">
+        <thead>
+          <tr>
+            <th>Ship</th>
+            <th>Distance</th>
+            <th>Features shipped</th>
+            <th>Leaks patched</th>
+            <th>AI Turbo uses</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="score-body"></tbody>
+      </table>
+    </div>
+  </main>
+
+  <footer class="admin-bar">
+    <button class="btn primary" id="start-btn" type="button">Start</button>
+    <button class="btn" id="again-btn" type="button">Play Again</button>
+    <button class="btn" id="clear-btn" type="button">Clear Room</button>
+    <button class="btn" id="new-room-btn" type="button">New Room</button>
+    <button class="btn subtle" id="test-btn" type="button">+ Test Crew</button>
+    <span class="conn" id="conn">Connecting…</span>
+    <span class="phase-pill" id="phase-pill">Harbor open</span>
+  </footer>
+
+  <script src="/net.js"></script>
+  <script src="/ui.js"></script>
+  <script src="/admin.js"></script>
+</body>
+</html>
