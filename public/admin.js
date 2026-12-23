@@ -211,21 +211,41 @@ function showJoin(roomId) {
   joinUrlEl.textContent = joinUrl.replace(/^https?:\/\//, "");
 }
 
-function connectHost(session) {
+let recoveringRoom = false;
+
+function connectHost(session, initialState) {
   net?.close();
   hostSession = session;
   showJoin(session.roomId);
   lastAlertId = 0;
-  state = null;
+  state = initialState || null;
   els.banner.hidden = true;
   clearTimeout(bannerTimer);
+  if (state) render();
   net = createNet({
     role: "admin",
     roomId: session.roomId,
     hostToken: session.hostToken,
     onStatus: (text) => { els.conn.textContent = text; },
-    onState: (next) => { state = next; render(); },
-    onError: (text) => showBanner(text),
+    onState: (next) => {
+      recoveringRoom = false;
+      state = next;
+      render();
+    },
+    onError: async (text) => {
+      if (/room not found/i.test(text || "") && !recoveringRoom) {
+        recoveringRoom = true;
+        try {
+          const fresh = await ensureRoom(true);
+          connectHost(fresh.session, fresh.state);
+          return;
+        } catch (err) {
+          showBanner(err.message);
+          return;
+        }
+      }
+      showBanner(text);
+    },
   });
 }
 
@@ -233,7 +253,9 @@ async function ensureRoom(forceNew) {
   const saved = forceNew ? null : readHost();
   if (saved?.roomId && saved?.hostToken) {
     const resumed = await postJson("/api/rooms/resume", saved);
-    if (resumed.res.ok && resumed.data.ok) return saved;
+    if (resumed.res.ok && resumed.data.ok) {
+      return { session: saved, state: resumed.data.state || null };
+    }
   }
   const created = await postJson("/api/rooms", {});
   if (!created.res.ok || !created.data.ok) {
@@ -241,7 +263,7 @@ async function ensureRoom(forceNew) {
   }
   const session = { roomId: created.data.roomId, hostToken: created.data.hostToken };
   writeHost(session);
-  return session;
+  return { session, state: created.data.state || null };
 }
 
 els.start.addEventListener("click", () => net?.admin("start"));
@@ -250,14 +272,14 @@ els.clear.addEventListener("click", () => net?.admin("clear"));
 els.test.addEventListener("click", () => net?.admin("testCrew"));
 els.newRoom.addEventListener("click", async () => {
   try {
-    const session = await ensureRoom(true);
-    connectHost(session);
+    const fresh = await ensureRoom(true);
+    connectHost(fresh.session, fresh.state);
   } catch (err) {
     showBanner(err.message);
   }
 });
 
-ensureRoom(false).then(connectHost).catch((err) => {
+ensureRoom(false).then(({ session, state: initialState }) => connectHost(session, initialState)).catch((err) => {
   els.conn.textContent = "Offline";
   showBanner(err.message);
 });

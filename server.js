@@ -19,9 +19,16 @@ const ROOM_IDLE_MS = Number(process.env.ROOM_IDLE_MS) > 0
   : 2 * 60 * 60 * 1000;
 const MAX_ROOMS = 32;
 
+const SUPABASE_URL = (process.env.SS_PROD_SUPABASE_URL || "").replace(/\/$/, "");
+const SUPABASE_ANON_KEY = process.env.SS_PROD_SUPABASE_ANON_KEY || "";
+const SUPABASE_DB_SECRET = process.env.SS_PROD_DB_SECRET || "";
+const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && SUPABASE_DB_SECRET);
+
 const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "").replace(/\/$/, "");
 const REDIS_TOKEN = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN || "";
 const HAS_REDIS = Boolean(REDIS_URL && REDIS_TOKEN);
+const HAS_SHARED_STORE = HAS_SUPABASE || HAS_REDIS;
+const PERSISTENCE = HAS_SUPABASE ? "supabase" : HAS_REDIS ? "redis" : "memory";
 const ROOM_TTL_SECONDS = Math.max(300, Math.ceil(ROOM_IDLE_MS / 1000));
 
 const rooms = new Map();
@@ -100,6 +107,23 @@ function roomIdOf(value) {
   return ROOM_ID_RE.test(roomId) ? roomId : "";
 }
 
+async function supabaseRpc(fn, body) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Supabase RPC ${fn} failed (${res.status}): ${text.slice(0, 120)}`);
+  }
+  return res.json();
+}
+
 async function redisCommand(args) {
   const res = await fetch(REDIS_URL, {
     method: "POST",
@@ -114,14 +138,18 @@ async function redisCommand(args) {
   return data.result;
 }
 
-function serializeRoom(room) {
-  return JSON.stringify({
+function serializeRoomObject(room) {
+  return {
     id: room.id,
     hostToken: room.hostToken,
     lastActive: room.lastActive,
     lastTickAt: room.lastTickAt,
     game: room.game.exportState(),
-  });
+  };
+}
+
+function serializeRoom(room) {
+  return JSON.stringify(serializeRoomObject(room));
 }
 
 function deserializeRoom(raw) {
@@ -153,6 +181,20 @@ function getRoomSync(roomId) {
 async function loadRoom(roomId) {
   const id = roomIdOf(roomId);
   if (!id) return null;
+  if (HAS_SUPABASE) {
+    try {
+      const data = await supabaseRpc("ss_room_get", { p_id: id, p_secret: SUPABASE_DB_SECRET });
+      if (!data) return null;
+      const room = deserializeRoom(data);
+      rooms.set(id, room);
+      syncRoom(room);
+      return room;
+    } catch {
+      const fallback = rooms.get(id) || null;
+      syncRoom(fallback);
+      return fallback;
+    }
+  }
   if (HAS_REDIS) {
     try {
       const raw = await redisCommand(["GET", `ssprod:room:${id}`]);
@@ -175,6 +217,14 @@ async function loadRoom(roomId) {
 async function saveRoom(room) {
   if (!room) return;
   rooms.set(room.id, room);
+  if (HAS_SUPABASE) {
+    await supabaseRpc("ss_room_set", {
+      p_id: room.id,
+      p_data: serializeRoomObject(room),
+      p_secret: SUPABASE_DB_SECRET,
+    });
+    return;
+  }
   if (HAS_REDIS) {
     try {
       await redisCommand(["SET", `ssprod:room:${room.id}`, serializeRoom(room), "EX", String(ROOM_TTL_SECONDS)]);
@@ -203,7 +253,7 @@ function pruneRooms() {
 
 async function createRoom() {
   pruneRooms();
-  if (!HAS_REDIS && rooms.size >= MAX_ROOMS) return null;
+  if (!HAS_SHARED_STORE && rooms.size >= MAX_ROOMS) return null;
   const t = Date.now();
   const room = {
     id: crypto.randomBytes(16).toString("hex"),
@@ -294,7 +344,7 @@ app.get("/health", (_req, res) => {
     ok: true,
     rooms: rooms.size,
     runtime: IS_VERCEL ? "vercel" : "node",
-    persistence: HAS_REDIS ? "redis" : "memory",
+    persistence: PERSISTENCE,
   });
 });
 
@@ -302,7 +352,7 @@ app.get("/api/config", (_req, res) => {
   res.json({
     realtime: IS_VERCEL ? "poll" : "ws",
     pollMs: { lobby: 900, racing: 250, finished: 1500 },
-    persistence: HAS_REDIS ? "redis" : "memory",
+    persistence: PERSISTENCE,
   });
 });
 
@@ -339,7 +389,7 @@ app.get("/api/state", async (req, res) => {
   const token = String(req.query.token || "");
   const player = token ? room.game.getPlayerByToken(token) : null;
   if (player) room.game.setConnected(player.id, true);
-  if (HAS_REDIS && room.game.snapshot().phase === "racing") {
+  if (HAS_SHARED_STORE && room.game.snapshot().phase === "racing") {
     await saveRoom(room);
   }
   const state = publicState(room);
@@ -361,6 +411,7 @@ app.get("/api/qr.svg", async (req, res) => {
   }
   const pathName = parsed.pathname.replace(/\/$/, "") || "/";
   const roomId = roomIdOf(parsed.searchParams.get("room"));
+  const reqHost = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim().toLowerCase();
   if (
     data.length > 240 ||
     (parsed.protocol !== "http:" && parsed.protocol !== "https:") ||
@@ -368,7 +419,7 @@ app.get("/api/qr.svg", async (req, res) => {
     !roomId ||
     parsed.searchParams.has("hostToken") ||
     parsed.searchParams.has("token") ||
-    !(await loadRoom(roomId))
+    (reqHost && parsed.host.toLowerCase() !== reqHost)
   ) {
     res.status(400).json({ error: "QR data must be the player join URL." });
     return;
@@ -382,7 +433,8 @@ app.get("/api/qr.svg", async (req, res) => {
       errorCorrectionLevel: "M",
     });
     res.setHeader("Cache-Control", "no-store");
-    res.type("image/svg+xml").send(svg);
+    res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+    res.send(svg);
   } catch {
     res.status(500).json({ error: "Could not draw QR code." });
   }
