@@ -13,6 +13,9 @@ function createNet(options) {
   let pingTimer = null;
   let pollTimer = null;
   let pollInFlight = false;
+  let pollEpoch = 0;
+  let actionInFlight = false;
+  let pendingActions = [];
   let lastPhase = "lobby";
   let pollConfig = { lobby: 900, racing: 250, finished: 1500 };
 
@@ -57,7 +60,9 @@ function createNet(options) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data.ok === false) {
-      throw new Error(data.error || "Request failed");
+      const err = new Error(data.error || "Request failed");
+      err.data = data;
+      throw err;
     }
     return data;
   }
@@ -77,7 +82,12 @@ function createNet(options) {
 
   async function pollOnce() {
     if (closed || !roomId || mode !== "poll" || pollInFlight) return;
+    if (actionInFlight) {
+      schedulePoll(120);
+      return;
+    }
     pollInFlight = true;
+    const epoch = pollEpoch;
     try {
       const params = new URLSearchParams({ room: roomId });
       if (token) params.set("token", token);
@@ -91,6 +101,10 @@ function createNet(options) {
       }
       const data = await res.json();
       setStatus("Live");
+      if (epoch !== pollEpoch || actionInFlight) {
+        schedulePoll();
+        return;
+      }
       if (data.you) {
         if (data.you.token) token = data.you.token;
         options.onYou?.(data.you);
@@ -102,6 +116,33 @@ function createNet(options) {
       schedulePoll(1200);
     } finally {
       pollInFlight = false;
+    }
+  }
+
+  async function drainActions() {
+    if (actionInFlight) return;
+    actionInFlight = true;
+    try {
+      while (!closed && pendingActions.length > 0) {
+        const next = pendingActions.shift();
+        pollEpoch += 1;
+        let outcome;
+        try {
+          const data = await post("/api/action", { token, action: next.action, roomId });
+          pollEpoch += 1;
+          if (data.state) handleState(data.state);
+          outcome = { ok: true, ...data };
+        } catch (err) {
+          pollEpoch += 1;
+          if (err.data?.state) handleState(err.data.state);
+          if (!/cooldown/i.test(err.message)) options.onError?.(err.message);
+          outcome = { ok: false, error: err.message, state: err.data?.state || null };
+        }
+        for (const resolve of next.waiters) resolve(outcome);
+      }
+    } finally {
+      actionInFlight = false;
+      if (mode === "poll") schedulePoll();
     }
   }
 
@@ -197,7 +238,9 @@ function createNet(options) {
     },
     join(name) {
       if (send({ type: "join", name, token, roomId })) return Promise.resolve();
+      pollEpoch += 1;
       return post("/api/join", { name, token, roomId }).then((data) => {
+        pollEpoch += 1;
         if (data.player) {
           token = data.player.token;
           options.onYou?.(data.player);
@@ -208,16 +251,34 @@ function createNet(options) {
       });
     },
     action(action) {
-      if (send({ type: "action", action, roomId })) return Promise.resolve();
-      return post("/api/action", { token, action, roomId }).then((data) => {
-        if (data.state) handleState(data.state);
-      }).catch((err) => {
-        if (!/cooldown/i.test(err.message)) options.onError?.(err.message);
+      if (send({ type: "action", action, roomId })) {
+        return Promise.resolve({ ok: true, transport: "ws" });
+      }
+      return new Promise((resolve) => {
+        if (action === "turbo") {
+          const existing = pendingActions.find((item) => item.action === "turbo");
+          if (existing) {
+            existing.waiters.push(resolve);
+          } else {
+            pendingActions.unshift({ action: "turbo", waiters: [resolve] });
+          }
+        } else {
+          const idx = pendingActions.findIndex((item) => item.action !== "turbo");
+          if (idx >= 0) {
+            pendingActions[idx].action = action;
+            pendingActions[idx].waiters.push(resolve);
+          } else {
+            pendingActions.push({ action, waiters: [resolve] });
+          }
+        }
+        drainActions();
       });
     },
     admin(action) {
       if (send({ type: "admin", action, roomId, hostToken })) return Promise.resolve();
+      pollEpoch += 1;
       return post("/api/admin", { action, roomId, hostToken }).then((data) => {
+        pollEpoch += 1;
         if (data.state) handleState(data.state);
         if (mode === "poll") schedulePoll(100);
       }).catch((err) => options.onError?.(err.message));

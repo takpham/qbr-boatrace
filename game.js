@@ -81,6 +81,9 @@ const RULES = {
   sinkAt: 100,
   finishAt: 100,
   maxPlayers: 48,
+  botMinIntervalMs: 850,
+  botMaxIntervalMs: 1850,
+  botTurboDelayMs: 4_000,
 };
 
 function cleanName(raw) {
@@ -207,6 +210,7 @@ function createGame(options = {}) {
       test: Boolean(test),
       lastShipAt: 0,
       lastPatchAt: 0,
+      nextBotAt: 0,
     };
     players.set(player.id, player);
     ship.crew.push(player.id);
@@ -238,6 +242,7 @@ function createGame(options = {}) {
     for (const player of players.values()) {
       player.lastShipAt = 0;
       player.lastPatchAt = 0;
+      player.nextBotAt = 0;
     }
   }
 
@@ -403,10 +408,77 @@ function createGame(options = {}) {
     return { ok: false, error: "Unknown action." };
   }
 
+  function scheduleBot(baseTime, initial = false) {
+    if (initial) {
+      return baseTime + 400 + Math.floor(random() * 850);
+    }
+    const span = RULES.botMaxIntervalMs - RULES.botMinIntervalMs;
+    return baseTime + RULES.botMinIntervalMs + Math.floor(random() * span);
+  }
+
+  function chooseBotAction(ship, player, t) {
+    const canPatch = t - player.lastPatchAt >= RULES.patchCooldownMs;
+    const canShip = t - player.lastShipAt >= RULES.shipCooldownMs;
+
+    if (canPatch && (ship.leaks.length > 0 || ship.water >= 25)) {
+      if (ship.water >= 40 || ship.leaks.length >= 3) {
+        return "patch";
+      }
+      if (ship.leaks.length > 0 && ship.water >= 14 && random() < 0.7) {
+        return "patch";
+      }
+      if (ship.leaks.length >= 2 && random() < 0.6) {
+        return "patch";
+      }
+      if (ship.water >= 25 && random() < 0.45) {
+        return "patch";
+      }
+    }
+
+    if (
+      ship.turboUsesLeft > 0 &&
+      !turboActive(ship, t) &&
+      ship.water < 45 &&
+      ship.leaks.length <= 1 &&
+      t - startedAt >= RULES.botTurboDelayMs &&
+      random() < 0.06
+    ) {
+      return "turbo";
+    }
+
+    if (canShip) return "ship";
+    if (canPatch && (ship.leaks.length > 0 || ship.water > 0)) return "patch";
+    return null;
+  }
+
+  function tickTestCrew(t) {
+    let acted = false;
+    for (const player of players.values()) {
+      if (phase !== "racing") break;
+      if (!player.test) continue;
+      const ship = shipById(player.shipId);
+      if (!ship || ship.sunk || ship.finished) continue;
+
+      if (!player.nextBotAt) {
+        player.nextBotAt = scheduleBot(startedAt || t, true);
+      }
+      if (t < player.nextBotAt) continue;
+
+      const action = chooseBotAction(ship, player, t);
+      if (action) {
+        const res = act(player.id, action);
+        if (res.ok) acted = true;
+      }
+      player.nextBotAt = scheduleBot(t, false);
+    }
+    return acted;
+  }
+
   function tick(dtMs) {
-    if (phase !== "racing") return;
+    if (phase !== "racing") return { acted: false, ended: false, sank: false };
     const t = now();
     const dt = Math.max(0, dtMs) / 1000;
+    let sank = false;
     for (const ship of ships) {
       if (ship.sunk || ship.finished) continue;
       if (ship.leaks.length > 0) {
@@ -414,9 +486,17 @@ function createGame(options = {}) {
       } else if (ship.water > 0) {
         ship.water = clamp(ship.water - RULES.waterDrainPerSec * dt, 0, 100);
       }
-      if (ship.water >= RULES.sinkAt) sinkShip(ship);
+      if (ship.water >= RULES.sinkAt) {
+        sinkShip(ship);
+        sank = true;
+      }
+    }
+    let acted = false;
+    if (phase === "racing" && dt > 0) {
+      acted = tickTestCrew(t);
     }
     if (phase === "racing" && t >= endsAt) finishByTimerOrWipe();
+    return { acted, ended: phase !== "racing", sank };
   }
 
   function statusFor(ship) {
@@ -455,6 +535,8 @@ function createGame(options = {}) {
       endReason,
       takeaway: phase === "finished" ? takeaway() : "",
       crewSize: RULES.crewSize,
+      turboMs: RULES.turboMs,
+      turboUses: RULES.turboUses,
       ships: ships.map((ship) => ({
         id: ship.id,
         number: ship.number,

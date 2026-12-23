@@ -166,11 +166,24 @@ function deserializeRoom(raw) {
 }
 
 function syncRoom(room) {
-  if (!room) return;
+  if (!room) return { dt: 0, acted: false, ended: false, sank: false };
   const t = Date.now();
   const dt = Math.max(0, t - (room.lastTickAt || t));
   room.lastTickAt = t;
-  if (dt > 0) room.game.tick(dt);
+  if (dt > 0) {
+    const res = room.game.tick(dt) || {};
+    const summary = {
+      dt,
+      acted: Boolean(res.acted),
+      ended: Boolean(res.ended),
+      sank: Boolean(res.sank),
+    };
+    room.lastTickResult = summary;
+    return summary;
+  }
+  const summary = { dt: 0, acted: false, ended: false, sank: false };
+  room.lastTickResult = summary;
+  return summary;
 }
 
 function getRoomSync(roomId) {
@@ -389,10 +402,21 @@ app.get("/api/state", async (req, res) => {
   const token = String(req.query.token || "");
   const player = token ? room.game.getPlayerByToken(token) : null;
   if (player) room.game.setConnected(player.id, true);
-  if (HAS_SHARED_STORE && room.game.snapshot().phase === "racing") {
+  const tick = room.lastTickResult || {};
+  const state = publicState(room);
+  const isHostPoll = !token;
+  const shouldPersistTick =
+    HAS_SHARED_STORE &&
+    (tick.ended ||
+      tick.sank ||
+      (state.phase === "racing" && (
+        (tick.acted && (isHostPoll || tick.dt >= 900)) ||
+        (isHostPoll && tick.dt >= 1000) ||
+        tick.dt >= 1500
+      )));
+  if (shouldPersistTick) {
     await saveRoom(room);
   }
-  const state = publicState(room);
   if (player) {
     res.json({ ...state, you: room.game.privatePlayer(player) });
     return;
@@ -651,6 +675,7 @@ if (wss) {
         const result = room.game.act(client.playerId, String(msg.action || ""));
         if (!result.ok && result.error !== "cooldown") {
           send(ws, { type: "error", error: result.error });
+          send(ws, { type: "state", state: publicState(room) });
         }
         if (result.ok) {
           touch(room);

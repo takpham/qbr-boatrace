@@ -11,7 +11,13 @@ const screens = {
 
 let state = null;
 let me = null;
-let lastTap = 0;
+let stateReceivedAt = 0;
+let turboPending = false;
+let turboPendingUses = null;
+let turboPendingTimer = null;
+let feedbackText = "";
+let feedbackTimer = null;
+const lastTapByAction = { ship: 0, patch: 0, turbo: 0 };
 
 function saved() {
   try { return JSON.parse(localStorage.getItem(STORE) || "null"); } catch { return null; }
@@ -29,6 +35,33 @@ function myShip() {
   return me ? shipById(state, me.shipId) : null;
 }
 
+function clearTurboPending() {
+  turboPending = false;
+  turboPendingUses = null;
+  clearTimeout(turboPendingTimer);
+  turboPendingTimer = null;
+}
+
+function showFeedback(text) {
+  if (!text) return;
+  feedbackText = text;
+  clearTimeout(feedbackTimer);
+  feedbackTimer = setTimeout(() => {
+    feedbackText = "";
+    render();
+  }, 2400);
+  render();
+}
+
+function liveTurboMs(ship) {
+  if (!ship || !ship.turbo) return 0;
+  const elapsed = Math.max(0, Date.now() - stateReceivedAt);
+  const serverMs = Number(ship.turboMsLeft) || 0;
+  if (serverMs <= 0) return 0;
+  // Small buffer avoids re-enabling milliseconds before the server window ends
+  return Math.max(0, serverMs + 120 - elapsed);
+}
+
 function fillTicket(el, ship) {
   el.replaceChildren();
   if (!ship) return;
@@ -40,12 +73,101 @@ function fillTicket(el, ship) {
   el.append(title, meta);
 }
 
+function renderTurboControls(ship, locked) {
+  const raceScreen = screens.race;
+  const shipBtn = document.getElementById("ship-btn");
+  const shipBadge = document.getElementById("ship-badge");
+  const shipMeta = document.getElementById("ship-meta");
+  const turboBtn = document.getElementById("turbo-btn");
+  const turboTitle = document.getElementById("turbo-title");
+  const turboMeta = document.getElementById("turbo-meta");
+  const turboPips = document.getElementById("turbo-pips");
+  const turboBar = document.getElementById("turbo-bar");
+  const turboBarFill = document.getElementById("turbo-bar-fill");
+
+  const totalUses = state?.turboUses || 2;
+  const totalTurboMs = state?.turboMs || 10_000;
+  const usesLeft = ship ? ship.turboUsesLeft : totalUses;
+  const msLeft = liveTurboMs(ship);
+  const turboLive = Boolean(ship && !ship.sunk && ship.turbo && msLeft > 0);
+  const secsLeft = Math.max(1, Math.ceil(msLeft / 1000));
+
+  raceScreen.classList.toggle("turbo-live", turboLive);
+  shipBtn.classList.toggle("is-boosted", turboLive);
+  if (shipBadge) shipBadge.hidden = !turboLive;
+  setText(
+    shipMeta,
+    turboLive ? `2x speed active (${secsLeft}s) · 2x leak risk!` : "Move forward · may spring a leak",
+  );
+
+  if (turboPips) {
+    turboPips.replaceChildren();
+    for (let i = 0; i < totalUses; i++) {
+      const pip = document.createElement("span");
+      const isFilled = i < usesLeft;
+      const isBurning = turboLive && i === usesLeft;
+      pip.className = "pip" + (isFilled ? " filled" : isBurning ? " burning" : "");
+      turboPips.append(pip);
+    }
+    turboPips.setAttribute("aria-label", `${usesLeft} of ${totalUses} AI Turbo charges remaining`);
+  }
+
+  turboBtn.classList.remove("is-pending", "is-active", "is-ready", "is-empty");
+
+  if (turboPending && !turboLive && !locked) {
+    turboBtn.classList.add("is-pending");
+    turboBtn.disabled = true;
+    setText(turboTitle, "ACTIVATING AI TURBO…");
+    setText(turboMeta, "Engaging 2x boost for the crew…");
+    if (turboBar) turboBar.hidden = true;
+    return { turboLive, secsLeft, usesLeft };
+  }
+
+  if (turboLive) {
+    turboBtn.classList.add("is-active");
+    turboBtn.disabled = true;
+    setText(turboTitle, `AI TURBO ACTIVE · ${secsLeft}s`);
+    setText(
+      turboMeta,
+      usesLeft > 0
+        ? `2x speed & leaks · Next charge ready in ${secsLeft}s (${usesLeft} left)`
+        : "2x speed & leaks · Final charge running",
+    );
+    if (turboBar && turboBarFill) {
+      turboBar.hidden = false;
+      const pct = Math.max(0, Math.min(100, (msLeft / totalTurboMs) * 100));
+      turboBarFill.style.width = `${pct.toFixed(1)}%`;
+    }
+    return { turboLive, secsLeft, usesLeft };
+  }
+
+  if (turboBar) turboBar.hidden = true;
+
+  if (usesLeft <= 0) {
+    turboBtn.classList.add("is-empty");
+    turboBtn.disabled = true;
+    setText(turboTitle, `AI TURBO · 0/${totalUses}`);
+    setText(turboMeta, `All ${totalUses} crew charges used`);
+    return { turboLive, secsLeft, usesLeft };
+  }
+
+  turboBtn.classList.add("is-ready");
+  turboBtn.disabled = locked;
+  setText(turboTitle, "AI TURBO");
+  setText(
+    turboMeta,
+    `${usesLeft} of ${totalUses} crew charge${usesLeft === 1 ? "" : "s"} left · 10s · 2x speed & leaks`,
+  );
+  return { turboLive, secsLeft, usesLeft };
+}
+
 function render() {
   const conn = document.getElementById("conn");
   if (!state) return;
 
   if (me && !playerStillAboard(state, me)) {
     me = null;
+    clearTurboPending();
     save(null);
   }
 
@@ -58,7 +180,14 @@ function render() {
   }
 
   const ship = myShip();
+  if (turboPending && ship) {
+    if (ship.turbo || (turboPendingUses !== null && ship.turboUsesLeft < turboPendingUses) || ship.sunk || state.phase !== "racing") {
+      clearTurboPending();
+    }
+  }
+
   if (state.phase === "lobby") {
+    clearTurboPending();
     show("wait");
     document.getElementById("wait-portrait").innerHTML = hatSvg();
     setText(document.getElementById("wait-character"), me.character.title);
@@ -78,6 +207,7 @@ function render() {
   }
 
   if (state.phase === "finished") {
+    clearTurboPending();
     show("done");
     const winner = shipById(state, state.winnerId);
     setText(document.getElementById("done-title"), ship?.status === "Winner" ? "Your crew won!" : `${winner ? winner.name : "The fleet"} takes it`);
@@ -102,23 +232,26 @@ function render() {
   setText(document.getElementById("hud-leaks"), String(ship ? ship.leakCount : 0));
   document.getElementById("hud-distance-bar").innerHTML = `<span style="width:${Number(distance) || 0}%"></span>`;
   document.getElementById("hud-water-bar").innerHTML = `<span style="width:${Number(water) || 0}%"></span>`;
-  const connected = ship ? ship.crew.filter((member) => member.connected).length : 0;
-  setText(
-    document.getElementById("hud-crew"),
-    ship?.sunk
-      ? "SUNK! The hull took 100% water."
-      : ship?.turbo
-        ? `AI TURBO live · ${connected}/${ship.crew.length} crew connected`
-        : `${connected}/${ship?.crew.length || 0} crew connected · ${ship?.turboUsesLeft ?? 0} turbo left`,
-  );
+
   const locked = !ship || ship.sunk || ship.finished;
   document.getElementById("ship-btn").disabled = locked;
   document.getElementById("patch-btn").disabled = locked;
-  document.getElementById("turbo-btn").disabled = locked || !ship || ship.turboUsesLeft <= 0 || ship.turbo;
+  const { turboLive, secsLeft, usesLeft } = renderTurboControls(ship, locked);
+
+  const connected = ship ? ship.crew.filter((member) => member.connected).length : 0;
+  const crewStatus = document.getElementById("hud-crew");
+  crewStatus.classList.toggle("is-turbo", turboLive);
   setText(
-    document.getElementById("turbo-meta"),
-    ship ? `${ship.turboUsesLeft} crew charges · 10s · 2x leaks` : "2 crew charges · 10s · 2x leaks",
+    crewStatus,
+    feedbackText
+      ? feedbackText
+      : ship?.sunk
+        ? "SUNK! The hull took 100% water."
+        : turboLive
+          ? `AI TURBO ACTIVE (${secsLeft}s) · ${usesLeft} charge${usesLeft === 1 ? "" : "s"} left`
+          : `${connected}/${ship?.crew.length || 0} crew connected · ${usesLeft} turbo charge${usesLeft === 1 ? "" : "s"} left`,
   );
+
   document.getElementById("sunk-stamp").hidden = !ship?.sunk;
   document.getElementById("controls").style.visibility = ship?.sunk ? "hidden" : "visible";
   conn.style.opacity = "0.8";
@@ -138,15 +271,21 @@ if (!roomId) {
     roomId,
     token: existing?.token || "",
     onStatus: (text) => { document.getElementById("conn").textContent = text; },
-    onState: (next) => { state = next; render(); },
+    onState: (next) => {
+      state = next;
+      stateReceivedAt = Date.now();
+      render();
+    },
     onYou: (player) => {
       me = player;
       save(player);
       render();
     },
     onError: (text) => {
+      clearTurboPending();
       const hint = document.getElementById("join-hint");
       if (hint && !screens.join.hidden) hint.textContent = text;
+      else if (!screens.race.hidden && text) showFeedback(text);
     },
   });
 }
@@ -164,15 +303,55 @@ boardBtn.addEventListener("click", async () => {
   }
 });
 
+function pulseButton(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove("just-tapped");
+  void el.offsetWidth;
+  el.classList.add("just-tapped");
+}
+
 function tap(action) {
+  if (!net || !state || state.phase !== "racing") return;
+  const ship = myShip();
+  if (!ship || ship.sunk || ship.finished) return;
+
   const t = Date.now();
-  if (t - lastTap < 180) return;
-  lastTap = t;
+  const minGap = action === "turbo" ? 240 : 160;
+  if (t - (lastTapByAction[action] || 0) < minGap) return;
+  lastTapByAction[action] = t;
+
+  if (action === "turbo") {
+    if (turboPending || ship.turboUsesLeft <= 0 || liveTurboMs(ship) > 0) return;
+    turboPending = true;
+    turboPendingUses = ship.turboUsesLeft;
+    clearTimeout(turboPendingTimer);
+    turboPendingTimer = setTimeout(() => {
+      clearTurboPending();
+      render();
+    }, 1800);
+    render();
+    net.action("turbo").then((res) => {
+      if (res && res.transport !== "ws") {
+        clearTurboPending();
+        render();
+      }
+    });
+    return;
+  }
+
+  pulseButton(action === "ship" ? "ship-btn" : "patch-btn");
   net.action(action);
 }
 
 document.getElementById("ship-btn").addEventListener("click", () => tap("ship"));
 document.getElementById("patch-btn").addEventListener("click", () => tap("patch"));
 document.getElementById("turbo-btn").addEventListener("click", () => tap("turbo"));
+
+setInterval(() => {
+  if (state?.phase !== "racing" || !me) return;
+  const ship = myShip();
+  if (ship?.turbo) render();
+}, 150);
 
 document.addEventListener("gesturestart", (event) => event.preventDefault());

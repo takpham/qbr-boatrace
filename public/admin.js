@@ -38,8 +38,8 @@ function showBanner(text) {
   }, 3200);
 }
 
-function shipLeft(ship) {
-  return Math.max(1, Math.min(76, (Number(ship.distance) || 0) * 0.76));
+function shipProgress(ship) {
+  return Math.max(0, Math.min(100, Number(ship.distance) || 0));
 }
 
 function renderOcean() {
@@ -60,52 +60,23 @@ function renderOcean() {
   for (const ship of state.ships) {
     const row = document.createElement("div");
     row.className = "wave-row";
-    const racer = document.createElement("div");
-    racer.className = "racer" + (ship.sunk ? " sunk" : "");
-    racer.style.left = `${shipLeft(ship)}%`;
-    racer.innerHTML = boatSvg(ship);
+
+    const laneMeta = document.createElement("div");
+    laneMeta.className = "lane-meta";
 
     const sticker = document.createElement("div");
-    sticker.className = "sticker";
+    sticker.className = "sticker" + (ship.sunk ? " is-sunk" : ship.turbo ? " is-turbo" : "");
+    const head = document.createElement("div");
+    head.className = "sticker-head";
+    const dot = document.createElement("span");
+    dot.className = "ship-dot";
+    dot.style.background = safeColor(ship.sail || ship.color, "#e24b3b");
     const name = document.createElement("b");
     name.textContent = state.phase === "lobby"
       ? `${ship.name.toUpperCase()} · ${ship.crew.length}/${state.crewSize}`
       : ship.name.toUpperCase();
-    const bar = document.createElement("span");
-    bar.className = "waterbar";
-    const fill = document.createElement("span");
-    fill.style.width = `${Math.max(0, Math.min(100, ship.water))}%`;
-    const pct = document.createElement("em");
-    pct.textContent = `${Math.round(ship.water)}%`;
-    bar.append(fill, pct);
-    sticker.append(name, bar);
-    racer.append(sticker);
-
-    if (ship.turbo && !ship.sunk) {
-      const turbo = document.createElement("div");
-      turbo.className = "popup turbo";
-      turbo.textContent = "AI TURBO!";
-      racer.append(turbo);
-    }
-    if (ship.leakCount > 0 && !ship.sunk) {
-      const leak = document.createElement("div");
-      leak.className = "popup leak";
-      leak.textContent = "LEAK!";
-      racer.append(leak);
-      for (let i = 0; i < Math.min(3, ship.leakCount); i++) {
-        const splash = document.createElement("span");
-        splash.className = "splash";
-        splash.style.left = `${28 + i * 16}%`;
-        splash.style.top = `${48 + (i % 2) * 10}%`;
-        racer.append(splash);
-      }
-    }
-    if (ship.sunk) {
-      const sunk = document.createElement("div");
-      sunk.className = "popup sunk";
-      sunk.textContent = "SUNK!";
-      racer.append(sunk);
-    }
+    head.append(dot, name);
+    sticker.append(head);
 
     if (state.phase === "lobby") {
       const dots = document.createElement("div");
@@ -117,10 +88,69 @@ function renderOcean() {
         hat.title = member.name;
         dots.append(hat);
       }
-      racer.append(dots);
+      sticker.append(dots);
+    } else {
+      const bar = document.createElement("span");
+      bar.className = "waterbar";
+      const fill = document.createElement("span");
+      fill.style.width = `${Math.max(0, Math.min(100, ship.water))}%`;
+      const pct = document.createElement("em");
+      pct.textContent = `${Math.round(ship.water)}%`;
+      bar.append(fill, pct);
+      sticker.append(bar);
     }
 
-    row.append(racer);
+    laneMeta.append(sticker);
+
+    const track = document.createElement("div");
+    track.className = "lane-track";
+
+    const progress = shipProgress(ship);
+    const racer = document.createElement("div");
+    racer.className = "racer" + (ship.sunk ? " sunk" : "") + (progress > 60 ? " badges-left" : " badges-right");
+    racer.style.left = `${progress}%`;
+    racer.style.transform = `translateX(-${progress}%)`;
+
+    const boatWrap = document.createElement("div");
+    boatWrap.className = "boat-wrap";
+    boatWrap.innerHTML = boatSvg(ship);
+
+    if (ship.leakCount > 0 && !ship.sunk) {
+      for (let i = 0; i < Math.min(3, ship.leakCount); i++) {
+        const splash = document.createElement("span");
+        splash.className = "splash";
+        splash.style.left = `${28 + i * 16}%`;
+        splash.style.top = `${52 + (i % 2) * 10}%`;
+        boatWrap.append(splash);
+      }
+    }
+
+    const badges = document.createElement("div");
+    badges.className = "racer-badges";
+    if (ship.turbo && !ship.sunk) {
+      const turbo = document.createElement("div");
+      turbo.className = "popup turbo";
+      turbo.textContent = "AI TURBO!";
+      badges.append(turbo);
+    }
+    if (ship.leakCount > 0 && !ship.sunk) {
+      const leak = document.createElement("div");
+      leak.className = "popup leak";
+      leak.textContent = ship.leakCount > 1 ? `LEAK ×${ship.leakCount}` : "LEAK!";
+      badges.append(leak);
+    }
+    if (ship.sunk) {
+      const sunk = document.createElement("div");
+      sunk.className = "popup sunk";
+      sunk.textContent = "SUNK!";
+      badges.append(sunk);
+    }
+
+    racer.append(boatWrap);
+    if (badges.childElementCount > 0) racer.append(badges);
+
+    track.append(racer);
+    row.append(laneMeta, track);
     els.ocean.append(row);
   }
   if (arch) els.ocean.append(arch);
@@ -208,7 +238,8 @@ async function postJson(url, body) {
 function showJoin(roomId) {
   const joinUrl = `${window.location.origin}/play?room=${encodeURIComponent(roomId)}`;
   qr.src = `/api/qr.svg?data=${encodeURIComponent(joinUrl)}`;
-  joinUrlEl.textContent = joinUrl.replace(/^https?:\/\//, "");
+  joinUrlEl.textContent = "Scan to board";
+  joinUrlEl.title = joinUrl;
 }
 
 let recoveringRoom = false;

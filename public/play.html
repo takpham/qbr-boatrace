@@ -72,16 +72,28 @@
     <p class="crew-status" id="hud-crew"></p>
     <div class="controls" id="controls">
       <button class="ctrl ship" id="ship-btn" type="button">
-        SHIP FEATURE
-        <small>Move forward · may spring a leak</small>
+        <span class="ctrl-top">
+          <span class="ctrl-title" id="ship-label">SHIP FEATURE</span>
+          <span class="ctrl-badge" id="ship-badge" hidden>2x TURBO!</span>
+        </span>
+        <small id="ship-meta">Move forward · may spring a leak</small>
       </button>
       <button class="ctrl patch" id="patch-btn" type="button">
-        PATCH LEAK
+        <span class="ctrl-top">
+          <span class="ctrl-title">PATCH LEAK</span>
+        </span>
         <small>Plug a hole · bail water</small>
       </button>
       <button class="ctrl turbo" id="turbo-btn" type="button">
-        AI TURBO
-        <small id="turbo-meta">2 crew charges · 10s · 2x leaks</small>
+        <span class="ctrl-top">
+          <span class="ctrl-title" id="turbo-title">AI TURBO</span>
+          <span class="turbo-pips" id="turbo-pips" aria-label="AI Turbo charges">
+            <span class="pip filled"></span>
+            <span class="pip filled"></span>
+          </span>
+        </span>
+        <small id="turbo-meta">2 crew charges · 10s · 2x speed &amp; leaks</small>
+        <span class="turbo-bar" id="turbo-bar" hidden aria-hidden="true"><i id="turbo-bar-fill"></i></span>
       </button>
     </div>
     <div class="sunk-stamp" id="sunk-stamp" hidden>SUNK!</div>
