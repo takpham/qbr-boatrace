@@ -40,7 +40,6 @@ function playerStillAboard(state, player) {
 function boatSvg(ship) {
   const sail = safeColor(ship.sail || ship.color, "#e24b3b");
   const water = Math.max(0, Math.min(100, Number(ship.water) || 0));
-  const waterY = 78 - water * 0.16;
   const crew = Math.max(1, Math.min(4, ship.crew?.length || 1));
   const faces = [];
   for (let i = 0; i < crew; i++) {
@@ -56,19 +55,35 @@ function boatSvg(ship) {
     `);
   }
   const clipId = `hull-${String(ship.id || "ship").replace(/[^a-z0-9-]/gi, "")}`;
+  // Solid wooden boat body: the open bowl between the two bow tips is filled with warm wood,
+  // so no turquoise ocean shows inside the hull or under the sail.
+  const body = "M18 62 L164 62 C136 96, 46 96, 18 62 Z";
+  // Flood water rises inside the wooden body from the floor (~y=87) up to the gunwale (~y=63).
+  const waterY = 88 - water * 0.25;
+  const flood = water > 0
+    ? `<rect x="10" y="${waterY.toFixed(1)}" width="160" height="40" fill="#3d8fe0" opacity="0.92"></rect>
+        <path d="M10 ${(waterY + 1.2).toFixed(1)} H170" stroke="#8fc4f2" stroke-width="2"></path>`
+    : "";
   return `
     <svg class="boat" viewBox="0 0 180 108" aria-hidden="true">
-      <path d="M18 62 C46 96, 136 96, 164 62 L150 84 C124 102, 58 102, 32 84 Z" fill="#c9844a" stroke="#4A2E1B" stroke-width="4.5" stroke-linejoin="round"></path>
-      <clipPath id="${clipId}">
-        <path d="M28 68 C54 94, 128 94, 154 68 L146 82 C122 96, 60 96, 38 82 Z"></path>
-      </clipPath>
-      <rect clip-path="url(#${clipId})" x="22" y="${waterY.toFixed(1)}" width="140" height="40" fill="#3d8fe0"></rect>
-      <path d="M84 14 V64" stroke="#4A2E1B" stroke-width="4.5" stroke-linecap="round"></path>
-      <path d="M88 16 L154 60 L88 64 Z" fill="${sail}" stroke="#4A2E1B" stroke-width="4.5" stroke-linejoin="round"></path>
-      <path d="M88 30 H136" stroke="#4A2E1B" stroke-width="2.6"></path>
-      <path d="M88 43 H144" stroke="#4A2E1B" stroke-width="2.6"></path>
-      <path d="M88 55 H150" stroke="#4A2E1B" stroke-width="2.6"></path>
-      <path d="M84 14 L106 22 L84 30 Z" fill="#f6d34a" stroke="#4A2E1B" stroke-width="2.6" stroke-linejoin="round"></path>
+      <clipPath id="${clipId}"><path d="${body}"></path></clipPath>
+      <path d="${body}" fill="#C87D3B"></path>
+      <g clip-path="url(#${clipId})">
+        <path d="M10 72 C60 84, 120 84, 170 72" fill="none" stroke="#A85F24" stroke-width="2" opacity="0.7"></path>
+        <path d="M10 80 C60 90, 120 90, 170 80" fill="none" stroke="#A85F24" stroke-width="2" opacity="0.7"></path>
+        ${flood}
+      </g>
+      <path d="M18 62 L164 62" stroke="#4A2E1B" stroke-width="3.2" stroke-linecap="round"></path>
+      <path d="M84 12 V80" stroke="#4A2E1B" stroke-width="5" stroke-linecap="round"></path>
+      <path d="M18 62 C46 96, 136 96, 164 62 L150 84 C124 102, 58 102, 32 84 Z" fill="#A85F24" stroke="#4A2E1B" stroke-width="4.5" stroke-linejoin="round"></path>
+      <path d="M40 88 C64 95, 116 95, 142 88" fill="none" stroke="#C87D3B" stroke-width="2.2" stroke-linecap="round" opacity="0.8"></path>
+      <g transform="translate(0 3)">
+        <path d="M88 16 L154 60 L88 64 Z" fill="${sail}" stroke="#4A2E1B" stroke-width="4.5" stroke-linejoin="round"></path>
+        <path d="M88 30 H136" stroke="#4A2E1B" stroke-width="2.6"></path>
+        <path d="M88 43 H144" stroke="#4A2E1B" stroke-width="2.6"></path>
+        <path d="M88 55 H150" stroke="#4A2E1B" stroke-width="2.6"></path>
+        <path d="M84 14 L106 22 L84 30 Z" fill="#f6d34a" stroke="#4A2E1B" stroke-width="2.6" stroke-linejoin="round"></path>
+      </g>
       ${faces.join("")}
     </svg>
   `;
