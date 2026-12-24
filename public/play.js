@@ -18,6 +18,20 @@ let turboPendingTimer = null;
 let feedbackText = "";
 let feedbackTimer = null;
 const lastTapByAction = { ship: 0, patch: 0, turbo: 0 };
+const audio = window.QBRAudio || null;
+audio?.bindToggle(document.getElementById("sound-btn"), { compact: true });
+let lastPhonePhase = null;
+
+function updatePhoneSound() {
+  if (!audio || !state) return;
+  // Phones stay quiet on music (20 phones playing the loop would clash);
+  // they play tap sounds, the start horn and the finish fanfare.
+  if (lastPhonePhase && lastPhonePhase !== state.phase && me) {
+    if (state.phase === "racing") audio.sfx.horn();
+    if (state.phase === "finished" && lastPhonePhase === "racing") audio.sfx.fanfare();
+  }
+  lastPhonePhase = state.phase;
+}
 
 function saved() {
   try { return JSON.parse(localStorage.getItem(STORE) || "null"); } catch { return null; }
@@ -164,6 +178,7 @@ function renderTurboControls(ship, locked) {
 function render() {
   const conn = document.getElementById("conn");
   if (!state) return;
+  updatePhoneSound();
 
   if (me && !playerStillAboard(state, me)) {
     me = null;
@@ -230,6 +245,12 @@ function render() {
   setText(document.getElementById("hud-distance"), `${Math.round(distance)}%`);
   setText(document.getElementById("hud-water"), `${Math.round(water)}%`);
   setText(document.getElementById("hud-leaks"), String(ship ? ship.leakCount : 0));
+  const progressPct = document.getElementById("phone-progress-pct");
+  if (progressPct) {
+    const pct = ship?.finished ? 100 : Math.round(Math.max(0, Math.min(100, Number(distance) || 0)));
+    setText(progressPct, pct + "%");
+    document.getElementById("phone-progress")?.classList.toggle("is-finished", Boolean(ship?.finished));
+  }
   document.getElementById("hud-distance-bar").innerHTML = `<span style="width:${Number(distance) || 0}%"></span>`;
   document.getElementById("hud-water-bar").innerHTML = `<span style="width:${Number(water) || 0}%"></span>`;
 
@@ -305,6 +326,8 @@ if (!roomId) {
 }
 
 boardBtn.addEventListener("click", async () => {
+  audio?.unlock();
+  audio?.sfx.click();
   const name = document.getElementById("name-input").value;
   if (!net) {
     document.getElementById("join-hint").textContent = "Scan the QR code on the big screen to board this room.";
@@ -372,6 +395,17 @@ function pulseButton(id) {
   el.classList.add("just-tapped");
 }
 
+function playTapSound(action) {
+  if (!audio) return;
+  audio.unlock();
+  if (action === "ship") audio.sfx.ship();
+  else if (action === "patch") {
+    audio.sfx.patch();
+    const ship = myShip();
+    if (ship && ship.water > 0) setTimeout(() => audio.sfx.bail(), 70);
+  } else if (action === "turbo") audio.sfx.turbo();
+}
+
 function tap(action) {
   if (!net || !state || state.phase !== "racing") return;
   const ship = myShip();
@@ -380,6 +414,7 @@ function tap(action) {
   const t = Date.now();
   const minGap = action === "turbo" ? 240 : 160;
   if (t - (lastTapByAction[action] || 0) < minGap) return;
+  playTapSound(action);
   lastTapByAction[action] = t;
 
   if (action === "turbo") {

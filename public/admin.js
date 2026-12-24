@@ -28,6 +28,10 @@ let bannerTimer = null;
 let state = null;
 let net = null;
 let hostSession = null;
+const audio = window.QBRAudio || null;
+audio?.bindToggle(document.getElementById("sound-btn"));
+let lastPhaseForSound = null;
+let lastAlertSoundId = 0;
 
 function showBanner(text) {
   els.banner.hidden = false;
@@ -36,6 +40,10 @@ function showBanner(text) {
   bannerTimer = setTimeout(() => {
     els.banner.hidden = true;
   }, 3200);
+}
+
+function shipProgress(ship) {
+  return Math.max(0, Math.min(100, Number(ship.distance) || 0));
 }
 
 function shipProgress(ship) {
@@ -77,6 +85,17 @@ function renderOcean() {
       : ship.name.toUpperCase();
     head.append(dot, name);
     sticker.append(head);
+
+    if (state.phase !== "lobby") {
+      const prog = document.createElement("div");
+      prog.className = "lane-progress" + (ship.finished ? " is-finished" : ship.sunk ? " is-sunk" : "");
+      const progNum = document.createElement("b");
+      progNum.textContent = ship.finished ? "100%" : Math.round(shipProgress(ship)) + "%";
+      const progLabel = document.createElement("span");
+      progLabel.textContent = ship.sunk ? "sunk" : "progress";
+      prog.append(progNum, progLabel);
+      sticker.append(prog);
+    }
 
     if (state.phase === "lobby") {
       const dots = document.createElement("div");
@@ -207,8 +226,27 @@ function renderScore() {
   }
 }
 
+function updateSound() {
+  if (!audio || !state) return;
+  const phase = state.phase;
+  audio.setMusic(phase === "racing" ? "race" : phase === "lobby" ? "lobby" : "score");
+  if (lastPhaseForSound && lastPhaseForSound !== phase) {
+    if (phase === "racing") audio.sfx.horn();
+    if (phase === "finished" && lastPhaseForSound === "racing") audio.sfx.fanfare();
+  }
+  lastPhaseForSound = phase;
+  const latest = state.alerts?.[state.alerts.length - 1];
+  if (latest && latest.id > lastAlertSoundId) {
+    if (lastAlertSoundId > 0 && latest.kind === "finish" && phase === "racing") audio.sfx.fanfare();
+    lastAlertSoundId = latest.id;
+  } else if (!latest) {
+    lastAlertSoundId = 0;
+  }
+}
+
 function render() {
   if (!state) return;
+  updateSound();
   els.timer.textContent = formatTime(state.phase === "lobby" ? state.roundMs : state.timeLeft);
   els.phase.textContent = state.phase === "lobby"
     ? `Harbor open · Round ${state.round}`
@@ -313,11 +351,13 @@ async function ensureRoom(forceNew) {
   return { session, state: created.data.state || null };
 }
 
-els.start.addEventListener("click", () => net?.admin("start"));
-els.again.addEventListener("click", () => net?.admin("again"));
-els.clear.addEventListener("click", () => net?.admin("clear"));
-els.test.addEventListener("click", () => net?.admin("testCrew"));
+els.start.addEventListener("click", () => { audio?.unlock(); audio?.sfx.click(); net?.admin("start"); });
+els.again.addEventListener("click", () => { audio?.unlock(); audio?.sfx.click(); net?.admin("again"); });
+els.clear.addEventListener("click", () => { audio?.unlock(); audio?.sfx.click(); net?.admin("clear"); });
+els.test.addEventListener("click", () => { audio?.unlock(); audio?.sfx.click(); net?.admin("testCrew"); });
 els.newRoom.addEventListener("click", async () => {
+  audio?.unlock();
+  audio?.sfx.click();
   try {
     const fresh = await ensureRoom(true);
     connectHost(fresh.session, fresh.state);

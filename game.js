@@ -84,6 +84,17 @@ const RULES = {
   botMinIntervalMs: 850,
   botMaxIntervalMs: 1850,
   botTurboDelayMs: 4_000,
+  // "Shipping heat": the faster a crew taps Ship Features, the faster leaks
+  // spring and the faster water pours in. Heat = accepted ship taps in the
+  // last heatWindowMs. Up to heatFreeTaps the boat behaves as before.
+  heatWindowMs: 4_000,
+  heatFreeTaps: 3,
+  heatLeakPerTap: 0.09, // leak chance multiplier +9% per extra tap
+  heatMaxLeakMult: 3.2,
+  heatWaterPerTap: 0.12, // water ingress multiplier +12% per extra tap
+  heatMaxWaterMult: 3.0,
+  heatSpringPerTapPerSec: 0.05, // chance per second per extra tap of a new leak while hot
+  heatMaxSpringChance: 0.45,
 };
 
 function cleanName(raw) {
@@ -168,6 +179,7 @@ function createGame(options = {}) {
       finished: false,
       finishedAt: 0,
       stats: { features: 0, patches: 0, turbos: 0, leaks: 0 },
+      shipTaps: [],
     };
     ships.push(ship);
     return ship;
@@ -238,6 +250,7 @@ function createGame(options = {}) {
       ship.finished = false;
       ship.finishedAt = 0;
       ship.stats = { features: 0, patches: 0, turbos: 0, leaks: 0 };
+      ship.shipTaps = [];
     }
     for (const player of players.values()) {
       player.lastShipAt = 0;
@@ -281,6 +294,34 @@ function createGame(options = {}) {
 
   function addTestCrew() {
     return join({ name: `Test ${nextDefaultName()}`.slice(0, 18), test: true });
+  }
+
+  function recentShipTaps(ship, t = now()) {
+    if (!Array.isArray(ship.shipTaps)) ship.shipTaps = [];
+    const cutoff = t - RULES.heatWindowMs;
+    ship.shipTaps = ship.shipTaps.filter((ts) => Number(ts) > cutoff && Number(ts) <= t + 1000);
+    return ship.shipTaps.length;
+  }
+
+  function heatLevel(ship, t = now()) {
+    return Math.max(0, recentShipTaps(ship, t) - RULES.heatFreeTaps);
+  }
+
+  function heatLeakMult(ship, t = now()) {
+    return Math.min(RULES.heatMaxLeakMult, 1 + heatLevel(ship, t) * RULES.heatLeakPerTap);
+  }
+
+  function heatWaterMult(ship, t = now()) {
+    return Math.min(RULES.heatMaxWaterMult, 1 + heatLevel(ship, t) * RULES.heatWaterPerTap);
+  }
+
+  function addLeak(ship) {
+    ship.leaks.push({
+      id: idFactory(),
+      x: 18 + random() * 64,
+      y: 42 + random() * 28,
+    });
+    ship.stats.leaks += 1;
   }
 
   function turboActive(ship, t = now()) {
@@ -413,17 +454,15 @@ function createGame(options = {}) {
       const gain = RULES.shipDistance * (turbo ? RULES.turboMultiplier : 1) * speedFactor(ship);
       ship.distance = clamp(ship.distance + gain, 0, RULES.finishAt);
       ship.stats.features += 1;
-      let chance = RULES.leakChance;
+      if (!Array.isArray(ship.shipTaps)) ship.shipTaps = [];
+      ship.shipTaps.push(t);
+      recentShipTaps(ship, t);
+      let chance = RULES.leakChance * heatLeakMult(ship, t);
       if (turbo) chance *= RULES.turboLeakMultiplier;
       chance = clamp(chance, 0, 0.9);
       let leaked = false;
       if (ship.leaks.length < RULES.maxLeaks && random() < chance) {
-        ship.leaks.push({
-          id: idFactory(),
-          x: 18 + random() * 64,
-          y: 42 + random() * 28,
-        });
-        ship.stats.leaks += 1;
+        addLeak(ship);
         leaked = true;
         pushAlert("leak", `${pick(LEAK_LINES, random)} (${ship.name})`, ship.id);
       }
@@ -529,8 +568,21 @@ function createGame(options = {}) {
     let sank = false;
     for (const ship of ships) {
       if (ship.sunk || ship.finished) continue;
+      const hot = heatLevel(ship, t);
+      if (hot > 0 && dt > 0 && ship.leaks.length < RULES.maxLeaks) {
+        // A hot crew keeps springing seams even between taps.
+        const springChance = Math.min(RULES.heatMaxSpringChance, hot * RULES.heatSpringPerTapPerSec * dt);
+        if (random() < springChance) {
+          addLeak(ship);
+          pushAlert("leak", ship.name + " is shipping too fast - a seam sprang!", ship.id);
+        }
+      }
       if (ship.leaks.length > 0) {
-        ship.water = clamp(ship.water + ship.leaks.length * RULES.waterPerLeakPerSec * dt, 0, 100);
+        ship.water = clamp(
+          ship.water + ship.leaks.length * RULES.waterPerLeakPerSec * heatWaterMult(ship, t) * dt,
+          0,
+          100,
+        );
       } else if (ship.water > 0) {
         ship.water = clamp(ship.water - RULES.waterDrainPerSec * dt, 0, 100);
       }
@@ -595,6 +647,7 @@ function createGame(options = {}) {
         water: Math.round(ship.water * 10) / 10,
         leaks: ship.leaks.map((leak) => ({ id: leak.id, x: leak.x, y: leak.y })),
         leakCount: ship.leaks.length,
+        shipHeat: recentShipTaps(ship, t),
         turbo: turboActive(ship, t),
         turboMsLeft: Math.max(0, ship.turboUntil - t),
         turboUsesLeft: ship.turboUsesLeft,
@@ -657,6 +710,9 @@ function createGame(options = {}) {
     winnerId = data.winnerId || null;
     endReason = data.endReason || null;
     ships = Array.isArray(data.ships) ? data.ships : [];
+    for (const ship of ships) {
+      if (ship && !Array.isArray(ship.shipTaps)) ship.shipTaps = [];
+    }
     players = new Map();
     if (Array.isArray(data.players)) {
       for (const p of data.players) {

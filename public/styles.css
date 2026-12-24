@@ -948,3 +948,112 @@ h2 { margin: 0 0 0.35rem; font-size: clamp(1.4rem, 2.2vw, 2rem); }
 body.play:has(#race-screen:not([hidden])) .phone-sun {
   visibility: hidden;
 }
+
+/* ---- QBR audio, progress % and shipping heat (24 Dec) ---- */
+.sound-toggle {
+  white-space: nowrap;
+  min-width: 0;
+}
+.admin-bar .sound-toggle {
+  background: #fff6cf;
+}
+.admin-bar .sound-toggle.is-muted {
+  background: #ece6dc;
+  opacity: 0.85;
+}
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+.phone-sound {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: white;
+  font-size: 1.2rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  flex: 0 0 auto;
+}
+.phone-sound.is-muted {
+  background: #ece6dc;
+  opacity: 0.8;
+}
+
+/* TV: big progress % on each lane sticker */
+.lane-progress {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  margin: 2px 0 3px;
+  line-height: 1;
+}
+.lane-progress b {
+  font-size: 1.55rem !important;
+  font-weight: 700;
+  color: #1f6f4a;
+  letter-spacing: 0;
+  text-align: center;
+  overflow: visible;
+  font-variant-numeric: tabular-nums;
+}
+.lane-progress span {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+}
+.lane-progress.is-finished b { color: #b8860b; }
+.lane-progress.is-sunk b { color: var(--red); }
+.ocean[data-ships="5"] .lane-progress b,
+.ocean[data-ships="6"] .lane-progress b { font-size: 1.25rem !important; }
+.ocean[data-ships="7"] .lane-progress b,
+.ocean[data-ships="8"] .lane-progress b { font-size: 1.05rem !important; }
+.ocean[data-ships="7"] .lane-progress span,
+.ocean[data-ships="8"] .lane-progress span { display: none; }
+
+/* Phone: big progress % beside the boat */
+.phone-stage {
+  position: relative;
+}
+.phone-progress {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #fff6cf;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  padding: 4px 12px 5px;
+  line-height: 1;
+  box-shadow: 0 2px 0 rgba(74, 46, 27, 0.22);
+  transform: rotate(3deg);
+}
+.phone-progress b {
+  font-size: 1.7rem;
+  font-weight: 700;
+  color: #1f6f4a;
+  font-variant-numeric: tabular-nums;
+}
+.phone-progress span {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+  margin-top: 2px;
+}
+.phone-progress.is-finished b { color: #b8860b; }

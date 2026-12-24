@@ -51,7 +51,10 @@
         <p class="eyebrow" id="hud-ship"></p>
         <strong id="hud-character"></strong>
       </div>
-      <div class="hud-timer" id="hud-timer">01:30</div>
+      <div class="hud-right">
+        <button class="sound-toggle phone-sound" id="sound-btn" type="button" aria-pressed="true" aria-label="Sound on, tap to mute">🔊</button>
+        <div class="hud-timer" id="hud-timer">01:30</div>
+      </div>
     </header>
     <div class="meters">
       <div class="meter">
@@ -71,6 +74,7 @@
     </div>
     <p class="crew-status" id="hud-crew"></p>
     <div class="phone-stage" id="phone-stage" aria-live="off">
+      <div class="phone-progress" id="phone-progress" aria-label="Your boat's progress"><b id="phone-progress-pct">0%</b><span>progress</span></div>
       <div class="phone-boat" id="phone-boat"></div>
       <ul class="phone-crew" id="phone-crew" aria-label="Your ship's crew"></ul>
     </div>
@@ -118,6 +122,7 @@
 
   <p class="conn phone-conn" id="conn">Connecting…</p>
 
+  <script src="/audio.js"></script>
   <script src="/net.js"></script>
   <script src="/ui.js"></script>
   <script src="/play.js"></script>
