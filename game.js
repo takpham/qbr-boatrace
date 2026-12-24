@@ -3,44 +3,56 @@
 const crypto = require("node:crypto");
 
 const SHIP_DEFS = [
-  { name: "S.S. Hotfix", color: "#e24b3b", sail: "#e24b3b" },
-  { name: "H.M.S. Agile", color: "#f0c431", sail: "#f0c431" },
-  { name: "M.V. Tech Debt", color: "#7dcea0", sail: "#7dcea0" },
-  { name: "S.S. Vibe Code", color: "#a978e8", sail: "#a978e8" },
-  { name: "U.S.S. Deploy Friday", color: "#f08a4b", sail: "#f08a4b" },
-  { name: "R.M.S. Scope Creep", color: "#5dade2", sail: "#5dade2" },
-  { name: "S.S. Standup", color: "#f28bb0", sail: "#f28bb0" },
-  { name: "H.M.S. Rollback", color: "#8bc34a", sail: "#8bc34a" },
-  { name: "M.V. Pager Duty", color: "#ef6b5a", sail: "#ef6b5a" },
-  { name: "S.S. Canary", color: "#f6d34a", sail: "#f6d34a" },
-  { name: "U.S.S. Blue Green", color: "#4ecdc4", sail: "#4ecdc4" },
-  { name: "R.M.S. Legacy", color: "#d4a574", sail: "#d4a574" },
+  { name: "Thuyền Hotfix Gấp", color: "#e24b3b", sail: "#e24b3b" },
+  { name: "Tàu Deploy Thứ Sáu", color: "#f0c431", sail: "#f0c431" },
+  { name: "Tàu Prod Không Bug", color: "#7dcea0", sail: "#7dcea0" },
+  { name: "Chiến Hạm AI Ops", color: "#a978e8", sail: "#a978e8" },
+  { name: "Đò Cloud 99.9%", color: "#f08a4b", sail: "#f08a4b" },
+  { name: "Thuyền Sprint Cuối", color: "#5dade2", sail: "#5dade2" },
+  { name: "Tàu Microservice", color: "#f28bb0", sail: "#f28bb0" },
+  { name: "Tàu Rollback Nhanh", color: "#8bc34a", sail: "#8bc34a" },
+  { name: "Ghe Tech Debt", color: "#ef6b5a", sail: "#ef6b5a" },
+  { name: "Ghe Standup Sáng", color: "#f6d34a", sail: "#f6d34a" },
+  { name: "Tàu Pager Kêu", color: "#4ecdc4", sail: "#4ecdc4" },
+  { name: "Đò Canary Release", color: "#d4a574", sail: "#d4a574" },
 ];
 
 const CHARACTERS = [
-  { id: "captain", title: "Captain Prod", glyph: "⚓" },
-  { id: "patcher", title: "Chief Patcher", glyph: "🔧" },
-  { id: "vibe", title: "10x Vibe Coder", glyph: "✨" },
-  { id: "sre", title: "SRE Bosun", glyph: "🛟" },
-  { id: "ai", title: "AI First Mate", glyph: "🤖" },
-  { id: "nav", title: "Principal Navigator", glyph: "🧭" },
-  { id: "qa", title: "QA Lookout", glyph: "🔭" },
-  { id: "gunner", title: "Hotfix Gunner", glyph: "💥" },
+  { id: "captain", title: "Thuyền Trưởng Prod", glyph: "⚓" },
+  { id: "patcher", title: "Trùm Hotfix", glyph: "🔧" },
+  { id: "vibe", title: "Thánh Vibe Code", glyph: "✨" },
+  { id: "sre", title: "Cụ SRE", glyph: "🛟" },
+  { id: "ai", title: "Thánh Prompt", glyph: "🤖" },
+  { id: "nav", title: "Thầy Kiến Trúc", glyph: "🧭" },
+  { id: "qa", title: "Anh QA", glyph: "🔭" },
+  { id: "gunner", title: "Thần Rollback", glyph: "💥" },
 ];
 
 const DEFAULT_NAMES = [
-  "Salty Commit",
-  "Byte Buccaneer",
-  "Patch Pirate",
-  "Logbook Lou",
-  "Kanban Kid",
-  "Rollback Rita",
-  "Standup Sam",
-  "Cache Carl",
-  "Proxy Pam",
-  "Daemon Dan",
-  "Sprint Sprite",
-  "Null Pointer Ned",
+  "Thánh Deploy",
+  "Cụ DevOps",
+  "Chị PM",
+  "Anh QA",
+  "Bé Intern",
+  "Sếp Deadline",
+  "Bác DBA",
+  "Cô Scrum",
+  "Thánh Merge",
+  "Anh Fullstack",
+  "Chú Fix Bug",
+  "Ông Cloud",
+  "Bà Audit",
+  "Cậu Commit",
+  "Chị Data",
+  "Anh Infra",
+  "Sếp KPI",
+  "Cô Agile",
+  "Bác Security",
+  "Bé Tester",
+  "Thánh Prompt",
+  "Thần Rollback",
+  "Chị BA",
+  "Anh Support",
 ];
 
 const LEAK_LINES = [
@@ -293,7 +305,7 @@ function createGame(options = {}) {
   }
 
   function addTestCrew() {
-    return join({ name: `Test ${nextDefaultName()}`.slice(0, 18), test: true });
+    return join({ name: `Bot ${nextDefaultName()}`.slice(0, 18), test: true });
   }
 
   function recentShipTaps(ship, t = now()) {

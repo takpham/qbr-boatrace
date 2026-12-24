@@ -31,10 +31,10 @@ describe("boarding", () => {
     assert.equal(state.ships.length, 2);
     assert.equal(state.ships[0].crew.length, 4);
     assert.equal(state.ships[1].crew.length, 1);
-    assert.equal(state.ships[0].name, "S.S. Hotfix");
-    assert.equal(state.ships[1].name, "H.M.S. Agile");
+    assert.equal(state.ships[0].name, "Thuyền Hotfix Gấp");
+    assert.equal(state.ships[1].name, "Tàu Deploy Thứ Sáu");
     assert.equal(joined[4].player.shipId, state.ships[1].id);
-    assert.equal(joined[0].player.character.title, "Captain Prod");
+    assert.equal(joined[0].player.character.title, "Thuyền Trưởng Prod");
   });
 
   it("reconnects the same token to the same ship and character", () => {
