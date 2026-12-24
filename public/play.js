@@ -247,13 +247,27 @@ function render() {
       ? feedbackText
       : ship?.sunk
         ? "SUNK! The hull took 100% water."
+        : ship?.finished
+          ? `Finished${ship.finishPlace ? ` #${ship.finishPlace}` : ""}! Cheering on the rest of the fleet…`
         : turboLive
           ? `AI TURBO ACTIVE (${secsLeft}s) · ${usesLeft} charge${usesLeft === 1 ? "" : "s"} left`
           : `${connected}/${ship?.crew.length || 0} crew connected · ${usesLeft} turbo charge${usesLeft === 1 ? "" : "s"} left`,
   );
 
   document.getElementById("sunk-stamp").hidden = !ship?.sunk;
-  document.getElementById("controls").style.visibility = ship?.sunk ? "hidden" : "visible";
+  const finishedRacing = Boolean(ship?.finished && !ship?.sunk);
+  const finishStamp = document.getElementById("finish-stamp");
+  if (finishStamp) {
+    finishStamp.hidden = !finishedRacing;
+    if (finishedRacing) {
+      setText(
+        document.getElementById("finish-stamp-title"),
+        ship.finishPlace ? `Crossed the finish line! (#${ship.finishPlace})` : "Crossed the finish line!",
+      );
+    }
+  }
+  document.getElementById("controls").style.visibility = ship?.sunk || finishedRacing ? "hidden" : "visible";
+  renderPhoneStage(ship, me);
   conn.style.opacity = "0.8";
 }
 
@@ -302,6 +316,53 @@ boardBtn.addEventListener("click", async () => {
     document.getElementById("join-hint").textContent = err.message;
   }
 });
+
+var phoneStageKey = "";
+function renderPhoneStage(ship, me) {
+  const stage = document.getElementById("phone-stage");
+  if (!stage) return;
+  stage.hidden = !ship;
+  if (!ship) return;
+  const boat = document.getElementById("phone-boat");
+  const crew = ship.crew || [];
+  const key = JSON.stringify([
+    ship.id, ship.sail, ship.color, Math.round(ship.water || 0), ship.leakCount, Boolean(ship.turbo),
+    ship.sunk, ship.finished, crew.map((m) => [m.id, m.name, m.connected]), me?.id,
+  ]);
+  if (key === phoneStageKey) return;
+  phoneStageKey = key;
+
+  boat.className = "phone-boat" + (ship.sunk ? " is-sunk" : "") + (ship.turbo && !ship.sunk ? " is-turbo" : "") + (ship.finished ? " is-finished" : "");
+  boat.innerHTML = boatSvg(ship);
+  if (ship.leakCount > 0 && !ship.sunk) {
+    for (let i = 0; i < Math.min(3, ship.leakCount); i++) {
+      const splash = document.createElement("span");
+      splash.className = "splash";
+      splash.style.left = `${28 + i * 16}%`;
+      splash.style.top = `${52 + (i % 2) * 10}%`;
+      boat.append(splash);
+    }
+  }
+  if (ship.turbo && !ship.sunk) {
+    const glow = document.createElement("span");
+    glow.className = "phone-boat-turbo";
+    glow.textContent = "AI TURBO!";
+    boat.append(glow);
+  }
+
+  const list = document.getElementById("phone-crew");
+  list.replaceChildren();
+  for (const member of crew) {
+    const li = document.createElement("li");
+    const isYou = member.id === me?.id;
+    li.className = "phone-crew-chip" + (isYou ? " is-you" : "") + (member.connected ? "" : " is-away");
+    li.innerHTML = hatSvg();
+    const label = document.createElement("span");
+    label.textContent = isYou ? `${member.name} (You)` : member.name;
+    li.append(label);
+    list.append(li);
+  }
+}
 
 function pulseButton(id) {
   const el = document.getElementById(id);

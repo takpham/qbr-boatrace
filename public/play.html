@@ -70,6 +70,10 @@
       </div>
     </div>
     <p class="crew-status" id="hud-crew"></p>
+    <div class="phone-stage" id="phone-stage" aria-live="off">
+      <div class="phone-boat" id="phone-boat"></div>
+      <ul class="phone-crew" id="phone-crew" aria-label="Your ship's crew"></ul>
+    </div>
     <div class="controls" id="controls">
       <button class="ctrl ship" id="ship-btn" type="button">
         <span class="ctrl-top">
@@ -97,6 +101,12 @@
       </button>
     </div>
     <div class="sunk-stamp" id="sunk-stamp" hidden>SUNK!</div>
+    <div class="sunk-stamp finish-stamp" id="finish-stamp" hidden>
+      <div class="finish-stamp-card">
+        <strong id="finish-stamp-title">Crossed the finish line!</strong>
+        <span>Cheering on the rest of the fleet…</span>
+      </div>
+    </div>
   </section>
 
   <section id="done-screen" class="phone-screen" hidden>

@@ -107,7 +107,7 @@ function renderOcean() {
 
     const progress = shipProgress(ship);
     const racer = document.createElement("div");
-    racer.className = "racer" + (ship.sunk ? " sunk" : "") + (progress > 60 ? " badges-left" : " badges-right");
+    racer.className = "racer" + (ship.sunk ? " sunk" : ship.finished ? " finished" : "") + (progress > 60 ? " badges-left" : " badges-right");
     racer.style.left = `${progress}%`;
     racer.style.transform = `translateX(-${progress}%)`;
 
@@ -144,6 +144,11 @@ function renderOcean() {
       sunk.className = "popup sunk";
       sunk.textContent = "SUNK!";
       badges.append(sunk);
+    } else if (ship.finished) {
+      const done = document.createElement("div");
+      done.className = "popup finished";
+      done.textContent = finishBadge(ship.finishPlace);
+      badges.append(done);
     }
 
     racer.append(boatWrap);
@@ -159,6 +164,17 @@ function renderOcean() {
   els.crewCount.textContent = n === 0
     ? "Waiting for the first scan…"
     : `${n} crew aboard · ${state.ships.length} ship${state.ships.length === 1 ? "" : "s"}`;
+}
+
+function finishBadge(place) {
+  if (!place) return "FINISHED!";
+  const mod100 = place % 100;
+  const suffix = mod100 >= 11 && mod100 <= 13 ? "TH"
+    : place % 10 === 1 ? "ST"
+    : place % 10 === 2 ? "ND"
+    : place % 10 === 3 ? "RD"
+    : "TH";
+  return `${place}${suffix}!`;
 }
 
 function renderScore() {

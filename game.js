@@ -291,17 +291,44 @@ function createGame(options = {}) {
     return clamp(1 - ship.water / 145, 0.32, 1);
   }
 
+  function finishedInOrder() {
+    return ships
+      .filter((ship) => ship.finished)
+      .sort((a, b) => (a.finishedAt || 0) - (b.finishedAt || 0) || a.number - b.number);
+  }
+
+  function finishPlaceOf(ship) {
+    if (!ship.finished) return null;
+    const index = finishedInOrder().findIndex((item) => item.id === ship.id);
+    return index >= 0 ? index + 1 : null;
+  }
+
+  function stillRacing() {
+    return ships.some((ship) => !ship.sunk && !ship.finished);
+  }
+
   function maybeFinish(ship) {
     if (ship.sunk || ship.finished) return;
     if (ship.distance >= RULES.finishAt) {
       ship.distance = RULES.finishAt;
       ship.finished = true;
       ship.finishedAt = now();
-      if (!winnerId) {
-        winnerId = ship.id;
-        endReason = "finish";
+      // A finished boat is safely in port: no open leaks, no lingering turbo.
+      ship.leaks = [];
+      ship.turboUntil = 0;
+      const place = finishPlaceOf(ship);
+      if (!winnerId) winnerId = ship.id;
+      pushAlert(
+        "finish",
+        place === 1
+          ? `${ship.name} crossed the 2027 Finish Line first!`
+          : `${ship.name} finished in #${place}!`,
+        ship.id,
+      );
+      // Keep the race going for everyone still afloat and unfinished.
+      if (!stillRacing() && phase === "racing") {
         phase = "finished";
-        pushAlert("finish", `${ship.name} crossed the 2027 Finish Line!`, ship.id);
+        endReason = "finish";
       }
     }
   }
@@ -313,38 +340,59 @@ function createGame(options = {}) {
     ship.leaks = [];
     ship.turboUntil = 0;
     pushAlert("sink", `${ship.name} took on too much water and sank!`, ship.id);
-    const stillGoing = ships.some((item) => !item.sunk && !item.finished);
-    if (!stillGoing && phase === "racing") {
-      finishByTimerOrWipe();
+    if (!stillRacing() && phase === "racing") {
+      finishByTimerOrWipe("wipe");
     }
   }
 
   function rankShips() {
+    // Finishers first (earliest across the line wins), then afloat ships by
+    // distance (driest first on a tie), then sunk ships by distance.
+    const group = (ship) => (ship.finished ? 0 : ship.sunk ? 2 : 1);
     return [...ships].sort((a, b) => {
-      if (a.finished !== b.finished) return a.finished ? -1 : 1;
-      if (a.sunk !== b.sunk) return a.sunk ? 1 : -1;
+      const ga = group(a);
+      const gb = group(b);
+      if (ga !== gb) return ga - gb;
+      if (ga === 0) {
+        return (a.finishedAt || 0) - (b.finishedAt || 0) || a.number - b.number;
+      }
       if (b.distance !== a.distance) return b.distance - a.distance;
-      return a.water - b.water;
+      if (ga === 1 && a.water !== b.water) return a.water - b.water;
+      return a.number - b.number;
     });
   }
 
-  function finishByTimerOrWipe() {
+  function finishByTimerOrWipe(reason = "timer") {
     if (phase !== "racing") return;
     phase = "finished";
+    const firstFinisher = winnerId ? shipById(winnerId) : null;
+    const hadFinisher = Boolean(firstFinisher && firstFinisher.finished);
+    const allFinished = ships.length > 0 && ships.every((ship) => ship.finished);
     const afloat = ships.filter((ship) => !ship.sunk);
-    const pool = afloat.length ? afloat : ships;
-    const ranked = [...pool].sort((a, b) => b.distance - a.distance || a.water - b.water);
-    winnerId = ranked[0] ? ranked[0].id : null;
-    endReason = afloat.length ? "timer" : "wipe";
+    if (hadFinisher) {
+      // The first boat across the line stays the winner, whatever happens later.
+      winnerId = firstFinisher.id;
+    } else {
+      const pool = afloat.length ? afloat : ships;
+      const ranked = [...pool].sort((a, b) => b.distance - a.distance || a.water - b.water);
+      winnerId = ranked[0] ? ranked[0].id : null;
+    }
+    if (allFinished) endReason = "finish";
+    else if (reason === "timer") endReason = "timer";
+    else endReason = "wipe";
     if (winnerId) {
       const winner = shipById(winnerId);
-      pushAlert(
-        "finish",
-        afloat.length
+      let text;
+      if (hadFinisher) {
+        text = reason === "timer"
+          ? `Time! ${winner.name} crossed the 2027 Finish Line first and wins.`
+          : `${winner.name} crossed the 2027 Finish Line first and wins.`;
+      } else {
+        text = afloat.length
           ? `Time! ${winner.name} is furthest along and still afloat.`
-          : `Every hull flooded. ${winner.name} got furthest before sinking.`,
-        winnerId,
-      );
+          : `Every hull flooded. ${winner.name} got furthest before sinking.`;
+      }
+      pushAlert("finish", text, winnerId);
     }
   }
 
@@ -495,7 +543,7 @@ function createGame(options = {}) {
     if (phase === "racing" && dt > 0) {
       acted = tickTestCrew(t);
     }
-    if (phase === "racing" && t >= endsAt) finishByTimerOrWipe();
+    if (phase === "racing" && t >= endsAt) finishByTimerOrWipe("timer");
     return { acted, ended: phase !== "racing", sank };
   }
 
@@ -552,6 +600,7 @@ function createGame(options = {}) {
         turboUsesLeft: ship.turboUsesLeft,
         sunk: ship.sunk,
         finished: ship.finished,
+        finishPlace: finishPlaceOf(ship),
         status: phase === "finished" ? statusFor(ship) : ship.sunk ? "Sunk" : ship.finished ? "Finished" : "Racing",
         stats: { ...ship.stats },
         crew: ship.crew.map((id) => publicPlayer(players.get(id))).filter(Boolean),
