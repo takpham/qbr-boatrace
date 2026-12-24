@@ -734,7 +734,7 @@ if (require.main === module) {
   }, 20000);
 
   server.listen(PORT, "0.0.0.0", () => {
-    console.log(`S.S. Production listening on ${PORT}`);
+    console.log(`QBR · Quarterly Boat Race listening on ${PORT}`);
   });
 }
 

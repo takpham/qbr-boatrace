@@ -1,4 +1,4 @@
-# S.S. Production
+# QBR · Quarterly Boat Race
 
 Ship Fast, Don't Sink — a real-time party game for an IT leadership offsite retro.
 

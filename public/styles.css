@@ -894,3 +894,20 @@ h2 { margin: 0 0 0.35rem; font-size: clamp(1.4rem, 2.2vw, 2rem); }
   .phone-crew-chip { font-size: 0.8rem; }
   .phone-crew-chip .mini-hat { width: 22px; height: 22px; }
 }
+
+/* QBR rebrand: big QBR mark with Quarterly Boat Race subtitle */
+.brand .brand-main {
+  display: block;
+  font-size: clamp(3rem, 6vw, 5.6rem);
+  line-height: 0.85;
+  letter-spacing: 0.02em;
+}
+.brand .brand-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: clamp(1rem, 1.7vw, 1.6rem);
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}

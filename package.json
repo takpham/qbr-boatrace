@@ -2,12 +2,12 @@
   "name": "ss-production",
   "version": "1.0.0",
   "private": true,
-  "description": "S.S. Production — a real-time party game for an IT leadership offsite retro.",
+  "description": "QBR · Quarterly Boat Race — a real-time party game for an IT leadership offsite retro.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "build": "node -e \"console.log('S.S. Production ready')\"",
+    "build": "node -e \"console.log('QBR · Quarterly Boat Race ready')\"",
     "test": "node --test test/*.test.js"
   },
   "engines": {
