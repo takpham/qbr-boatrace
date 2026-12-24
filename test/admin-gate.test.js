@@ -72,7 +72,7 @@ test("TV host session controls one room, and players cannot run host actions", a
 
     const playHtml = await fetch(`http://127.0.0.1:${port}/play`).then((res) => res.text());
     assert.match(playHtml, /Board Ship/);
-    assert.match(playHtml, /SHIP FEATURE/);
+    assert.match(playHtml, /GOLIVE FEATURE/);
     assert.doesNotMatch(playHtml, /start-btn|again-btn|clear-btn|test-btn|new-room-btn|host-code|Host code/);
     assert.doesNotMatch(playHtml, /href=["']\/["']/);
 

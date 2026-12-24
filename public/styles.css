@@ -223,8 +223,10 @@ h2 { margin: 0 0 0.35rem; font-size: clamp(1.4rem, 2.2vw, 2rem); }
   right: 10px;
   top: 8%;
   bottom: 8%;
-  width: 118px;
-  z-index: 3;
+  width: 104px;
+  /* Behind the lane rows (and so behind the ships and their badges) and
+     behind the finish line: the gate stands past the finish line. */
+  z-index: 0;
   pointer-events: none;
 }
 .finish-arch::before,
@@ -1074,3 +1076,31 @@ h1, h2, .brand, .timer, .hud-timer,
 }
 input, select, textarea { font-family: var(--body); }
 .sticker b { font-weight: 700; }
+
+/* Vertical checkered finish line at the right end of every lane track, so a
+   boat at 100% has its bow exactly on the line. The 2027 FINISH gate sits to
+   the right of (behind) this line. */
+.ocean { isolation: isolate; }
+.finish-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 132px;
+  width: 14px;
+  /* Above the lane wave strips, below the ships (racers z-index 2). */
+  z-index: 1;
+  pointer-events: none;
+  border-left: 2px solid var(--ink);
+  border-right: 2px solid var(--ink);
+  background-color: #fffdf6;
+  background-image:
+    linear-gradient(45deg, var(--ink) 25%, transparent 25%, transparent 75%, var(--ink) 75%),
+    linear-gradient(45deg, var(--ink) 25%, transparent 25%, transparent 75%, var(--ink) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
+  opacity: 0.92;
+}
+@media (max-width: 900px) {
+  .finish-arch { width: 80px; }
+  .finish-line { right: 96px; width: 12px; background-size: 10px 10px; background-position: 0 0, 5px 5px; }
+}
