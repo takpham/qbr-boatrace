@@ -140,8 +140,8 @@ function renderOcean() {
     dot.style.background = safeColor(ship.sail || ship.color, "#e24b3b");
     const name = document.createElement("b");
     name.textContent = state.phase === "lobby"
-      ? `${ship.name.toUpperCase()} · ${ship.crew.length}/${state.crewSize}`
-      : ship.name.toUpperCase();
+      ? `${ship.name} · ${ship.crew.length}/${state.crewSize}`
+      : ship.name;
     head.append(dot, name);
     sticker.append(head);
 

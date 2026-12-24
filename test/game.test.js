@@ -31,8 +31,8 @@ describe("boarding", () => {
     assert.equal(state.ships.length, 2);
     assert.equal(state.ships[0].crew.length, 4);
     assert.equal(state.ships[1].crew.length, 1);
-    assert.equal(state.ships[0].name, "Thuyền Hotfix Gấp");
-    assert.equal(state.ships[1].name, "Tàu Deploy Thứ Sáu");
+    assert.equal(state.ships[0].name, "Alpha");
+    assert.equal(state.ships[1].name, "Beta");
     assert.equal(joined[4].player.shipId, state.ships[1].id);
     assert.equal(joined[0].player.character.title, "Thuyền Trưởng Prod");
   });

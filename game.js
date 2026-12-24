@@ -2,20 +2,60 @@
 
 const crypto = require("node:crypto");
 
-const SHIP_DEFS = [
-  { name: "Thuyền Hotfix Gấp", color: "#e24b3b", sail: "#e24b3b" },
-  { name: "Tàu Deploy Thứ Sáu", color: "#f0c431", sail: "#f0c431" },
-  { name: "Tàu Prod Không Bug", color: "#7dcea0", sail: "#7dcea0" },
-  { name: "Chiến Hạm AI Ops", color: "#a978e8", sail: "#a978e8" },
-  { name: "Đò Cloud 99.9%", color: "#f08a4b", sail: "#f08a4b" },
-  { name: "Thuyền Sprint Cuối", color: "#5dade2", sail: "#5dade2" },
-  { name: "Tàu Microservice", color: "#f28bb0", sail: "#f28bb0" },
-  { name: "Tàu Rollback Nhanh", color: "#8bc34a", sail: "#8bc34a" },
-  { name: "Ghe Tech Debt", color: "#ef6b5a", sail: "#ef6b5a" },
-  { name: "Ghe Standup Sáng", color: "#f6d34a", sail: "#f6d34a" },
-  { name: "Tàu Pager Kêu", color: "#4ecdc4", sail: "#4ecdc4" },
-  { name: "Đò Canary Release", color: "#d4a574", sail: "#d4a574" },
+// Fun Vietnamese IT ship names, kept for the post-workshop revert / open-source release.
+// To revert: set SHIP_NAMES = OPEN_SOURCE_SHIP_NAMES (and restore random assignment if desired).
+const OPEN_SOURCE_SHIP_NAMES = [
+  "Thuyền Hotfix Gấp",
+  "Tàu Deploy Thứ Sáu",
+  "Tàu Prod Không Bug",
+  "Chiến Hạm AI Ops",
+  "Đò Cloud 99.9%",
+  "Thuyền Sprint Cuối",
+  "Tàu Microservice",
+  "Tàu Rollback Nhanh",
+  "Ghe Tech Debt",
+  "Ghe Standup Sáng",
+  "Tàu Pager Kêu",
+  "Đò Canary Release",
 ];
+
+// Workshop squad names, assigned in this exact order as ships open (1st ship = Alpha, ...).
+const SHIP_NAMES = [
+  "Alpha",
+  "Beta",
+  "Gamma",
+  "Epsilon",
+  "iProtek",
+  "MyTechcomLife",
+  "SharedPlatform",
+  "AILab",
+];
+
+const SHIP_COLORS = [
+  { color: "#e24b3b", sail: "#e24b3b" },
+  { color: "#f0c431", sail: "#f0c431" },
+  { color: "#7dcea0", sail: "#7dcea0" },
+  { color: "#a978e8", sail: "#a978e8" },
+  { color: "#f08a4b", sail: "#f08a4b" },
+  { color: "#5dade2", sail: "#5dade2" },
+  { color: "#f28bb0", sail: "#f28bb0" },
+  { color: "#8bc34a", sail: "#8bc34a" },
+  { color: "#ef6b5a", sail: "#ef6b5a" },
+  { color: "#f6d34a", sail: "#f6d34a" },
+  { color: "#4ecdc4", sail: "#4ecdc4" },
+  { color: "#d4a574", sail: "#d4a574" },
+];
+
+// Ships 1-8 get the squad names in order; beyond that, fall back to the open-source names.
+function shipNameForIndex(index) {
+  if (index < SHIP_NAMES.length) return SHIP_NAMES[index];
+  const k = index - SHIP_NAMES.length;
+  const base = OPEN_SOURCE_SHIP_NAMES[k % OPEN_SOURCE_SHIP_NAMES.length];
+  const lap = Math.floor(k / OPEN_SOURCE_SHIP_NAMES.length);
+  return lap === 0 ? base : `${base} ${lap + 1}`;
+}
+
+const SHIP_DEFS = SHIP_COLORS.map((c, i) => ({ name: shipNameForIndex(i), ...c }));
 
 const CHARACTERS = [
   { id: "captain", title: "Thuyền Trưởng Prod", glyph: "⚓" },
@@ -174,11 +214,11 @@ function createGame(options = {}) {
     const open = ships.find((ship) => ship.crew.length < RULES.crewSize);
     if (open) return open;
     const index = ships.length;
-    const def = SHIP_DEFS[index % SHIP_DEFS.length];
+    const def = SHIP_COLORS[index % SHIP_COLORS.length];
     const ship = {
       id: `ship-${index + 1}`,
       number: index + 1,
-      name: index < SHIP_DEFS.length ? def.name : `${def.name} ${Math.floor(index / SHIP_DEFS.length) + 1}`,
+      name: shipNameForIndex(index),
       color: def.color,
       sail: def.sail,
       crew: [],
