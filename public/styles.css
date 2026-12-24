@@ -1118,3 +1118,133 @@ input, select, textarea { font-family: var(--body); }
   .finish-arch { width: 80px; }
   .finish-line { background-size: 10px 10px; background-position: 0 0, 5px 5px; }
 }
+
+/* ---- Phone controls v5: Patching (blue, left) | Golive (green, right), AI TURBO red circle below ---- */
+.controls-v5 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 12px;
+  margin-top: auto;
+  justify-items: center;
+}
+.controls-v5 .ctrl {
+  position: relative;
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 8px;
+  text-align: center;
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 24px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  text-shadow: 0 2px 0 rgba(74, 46, 27, 0.35);
+}
+.controls-v5 .ctrl-main {
+  display: block;
+  font-size: 1.45rem;
+  line-height: 1.05;
+  font-weight: 700;
+}
+.controls-v5 .ctrl-sub {
+  display: block;
+  font-size: 1.02rem;
+  line-height: 1.1;
+  font-weight: 700;
+  font-family: var(--body);
+}
+.controls-v5 .ctrl.patch {
+  background: linear-gradient(180deg, #4aa8ff 0%, #2b7fe0 100%);
+}
+.controls-v5 .ctrl.ship {
+  background: linear-gradient(180deg, #5fce6a 0%, #2fa347 100%);
+}
+.controls-v5 .ctrl.ship.is-boosted {
+  background: linear-gradient(180deg, #7be07a 0%, #35b34d 100%);
+  box-shadow: 0 0 0 3px #ffe055, 0 4px 0 var(--ink);
+}
+.controls-v5 .ctrl .ctrl-badge {
+  position: absolute;
+  top: -12px;
+  right: -4px;
+  transform: rotate(6deg);
+}
+.controls-v5 .ctrl.turbo {
+  grid-column: 1 / -1;
+  width: 96px;
+  height: 96px;
+  min-height: 0;
+  padding: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #ff7a66 0%, #e8452f 55%, #c9321f 100%);
+  color: #fff;
+  box-shadow: 0 5px 0 var(--ink);
+}
+.controls-v5 .ctrl.turbo .ctrl-title {
+  display: block;
+  font-size: 1.08rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-weight: 700;
+}
+.controls-v5 .turbo-uses {
+  position: absolute;
+  top: -4px;
+  right: -8px;
+  min-width: 30px;
+  padding: 2px 7px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--star);
+  color: var(--ink);
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-shadow: none;
+}
+.controls-v5 .ctrl.turbo:active,
+.controls-v5 .ctrl.turbo.just-tapped { transform: translateY(3px); box-shadow: 0 2px 0 var(--ink); }
+.controls-v5 .ctrl.turbo.is-pending:disabled {
+  opacity: 0.92;
+  background: #f08a78;
+}
+.controls-v5 .ctrl.turbo.is-active:disabled {
+  opacity: 1;
+  background: radial-gradient(circle at 35% 28%, #ff8a70 0%, #e8452f 60%, #c9321f 100%);
+  box-shadow: 0 0 0 4px var(--star), 0 4px 0 var(--ink);
+  animation: turbo-pulse 1s ease-in-out infinite;
+}
+.controls-v5 .ctrl.turbo.is-empty:disabled {
+  opacity: 0.55;
+  background: #b9a9a4;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.controls-v5 .ctrl.turbo .turbo-bar {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 12px;
+  height: 7px;
+  margin: 0;
+}
+.controls-v5 .ctrl:disabled:not(.turbo) { opacity: 0.5; }
+@media (max-height: 740px) {
+  .controls-v5 { gap: 8px 10px; }
+  .controls-v5 .ctrl { min-height: 74px; }
+  .controls-v5 .ctrl-main { font-size: 1.3rem; }
+  .controls-v5 .ctrl-sub { font-size: 0.95rem; }
+  .controls-v5 .ctrl.turbo { width: 84px; height: 84px; }
+  .controls-v5 .ctrl.turbo .ctrl-title { font-size: 0.98rem; }
+}
+@media (max-height: 680px) {
+  .controls-v5 .ctrl { min-height: 66px; }
+  .controls-v5 .ctrl.turbo { width: 76px; height: 76px; }
+}
+.controls-v5 .ctrl.turbo .ctrl-title {
+  max-width: 64px;
+  text-align: center;
+}

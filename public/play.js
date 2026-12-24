@@ -96,6 +96,7 @@ function renderTurboControls(ship, locked) {
   const turboTitle = document.getElementById("turbo-title");
   const turboMeta = document.getElementById("turbo-meta");
   const turboPips = document.getElementById("turbo-pips");
+  const turboUses = document.getElementById("turbo-uses");
   const turboBar = document.getElementById("turbo-bar");
   const turboBarFill = document.getElementById("turbo-bar-fill");
 
@@ -131,7 +132,8 @@ function renderTurboControls(ship, locked) {
   if (turboPending && !turboLive && !locked) {
     turboBtn.classList.add("is-pending");
     turboBtn.disabled = true;
-    setText(turboTitle, "ACTIVATING AI TURBO…");
+    setText(turboTitle, "AI TURBO");
+    if (turboUses) setText(turboUses, "…");
     setText(turboMeta, "Engaging 2x boost for the crew…");
     if (turboBar) turboBar.hidden = true;
     return { turboLive, secsLeft, usesLeft };
@@ -140,7 +142,8 @@ function renderTurboControls(ship, locked) {
   if (turboLive) {
     turboBtn.classList.add("is-active");
     turboBtn.disabled = true;
-    setText(turboTitle, `AI TURBO ACTIVE · ${secsLeft}s`);
+    setText(turboTitle, "AI TURBO");
+    if (turboUses) setText(turboUses, secsLeft + "s");
     setText(
       turboMeta,
       usesLeft > 0
@@ -160,7 +163,8 @@ function renderTurboControls(ship, locked) {
   if (usesLeft <= 0) {
     turboBtn.classList.add("is-empty");
     turboBtn.disabled = true;
-    setText(turboTitle, `AI TURBO · 0/${totalUses}`);
+    setText(turboTitle, "AI TURBO");
+    if (turboUses) setText(turboUses, "×0");
     setText(turboMeta, `All ${totalUses} crew charges used`);
     return { turboLive, secsLeft, usesLeft };
   }
@@ -168,6 +172,7 @@ function renderTurboControls(ship, locked) {
   turboBtn.classList.add("is-ready");
   turboBtn.disabled = locked;
   setText(turboTitle, "AI TURBO");
+  if (turboUses) setText(turboUses, "×" + usesLeft);
   setText(
     turboMeta,
     `${usesLeft} of ${totalUses} crew charge${usesLeft === 1 ? "" : "s"} left · 10s · 2x speed & leaks`,
