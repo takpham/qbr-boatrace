@@ -1248,3 +1248,66 @@ input, select, textarea { font-family: var(--body); }
   max-width: 64px;
   text-align: center;
 }
+
+/* ---- Phone controls v6: long red AI TURBO bar on top, Patching | Golive at the very bottom ---- */
+.controls-v5 .ctrl.turbo {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: auto;
+  min-height: 58px;
+  padding: 8px 18px;
+  border-radius: 999px;
+  flex-direction: row;
+  gap: 12px;
+  background: linear-gradient(180deg, #ff6a55 0%, #e23b27 100%);
+  box-shadow: 0 4px 0 var(--ink);
+}
+.controls-v5 .ctrl.turbo .ctrl-title {
+  max-width: none;
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+}
+.controls-v5 .turbo-uses {
+  position: static;
+  min-width: 36px;
+  padding: 3px 9px;
+  font-size: 0.9rem;
+}
+.controls-v5 .ctrl.turbo .turbo-bar {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 6px;
+  height: 6px;
+  margin: 0;
+}
+.controls-v5 .ctrl.turbo.is-active:disabled {
+  background: linear-gradient(180deg, #ff7a62 0%, #e23b27 100%);
+  box-shadow: 0 0 0 3px var(--star), 0 3px 0 var(--ink);
+}
+.controls-v5 .ctrl.turbo.is-pending:disabled { background: #f08a78; }
+.controls-v5 .ctrl.turbo.is-empty:disabled { background: #b9a9a4; box-shadow: none; }
+.controls-v5 .ctrl.patch,
+.controls-v5 .ctrl.ship { min-height: 92px; }
+.race-phone.phone-screen,
+#race-screen.phone-screen {
+  padding-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+@media (max-height: 740px) {
+  .controls-v5 .ctrl.turbo { min-height: 52px; }
+  .controls-v5 .ctrl.turbo .ctrl-title { font-size: 1.22rem; }
+  .controls-v5 .ctrl.patch,
+  .controls-v5 .ctrl.ship { min-height: 82px; }
+}
+@media (max-height: 680px) {
+  .controls-v5 .ctrl.turbo { min-height: 48px; }
+  .controls-v5 .ctrl.patch,
+  .controls-v5 .ctrl.ship { min-height: 76px; }
+}
+/* Keep the small connection label off the Golive button now that it sits at the bottom-right */
+body.play:has(#race-screen:not([hidden])) .phone-conn {
+  top: calc(2px + env(safe-area-inset-top));
+  bottom: auto;
+  right: 10px;
+  font-size: 0.7rem;
+}
