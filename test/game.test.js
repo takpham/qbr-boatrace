@@ -141,7 +141,7 @@ describe("race actions", () => {
     assert.equal(done.phase, "finished");
     assert.equal(done.ships[0].status, "Winner");
     assert.ok(done.ships[0].distance >= 100);
-    assert.match(done.takeaway, /Ship fast|quality|Turbo|patches|balanced/i);
+    assert.match(done.takeaway, /Golive|chất lượng|Turbo|vá lỗi|thắng/i);
   });
 
   it("ends on the timer with the furthest afloat ship", () => {

@@ -46,8 +46,8 @@ describe("faster Ship Features tapping means faster leaks", () => {
   it("rapid tapping springs more leaks and floods faster than slow tapping", () => {
     let slowWater = 0, fastWater = 0, slowLeaks = 0, fastLeaks = 0;
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
-      const slow = simulate({ shipEveryMs: 1500, seed }); // ~0.7 taps/s crew-wide
-      const fast = simulate({ shipEveryMs: 300, seed }); // frantic crew-wide tapping
+      const slow = simulate({ shipEveryMs: 1800, durationMs: 6_000, seed }); // gentle pace
+      const fast = simulate({ shipEveryMs: 300, durationMs: 6_000, seed }); // frantic tapping
       slowWater += slow.water; fastWater += fast.water;
       slowLeaks += slow.leaks; fastLeaks += fast.leaks;
       assert.ok(fast.maxHeat > slow.maxHeat, "rapid crew builds more shipping heat");
@@ -80,17 +80,27 @@ describe("faster Ship Features tapping means faster leaks", () => {
     assert.ok(hot > cool * 1.5, `hot rise ${hot} vs cool rise ${cool}`);
   });
 
-  it("steady, gentle tapping keeps the old leak odds", () => {
+  it("steady, gentle tapping within heatFreeTaps keeps base leak odds", () => {
     let t = 1_000_000;
     const game = createGame({ now: () => t, random: () => RULES.leakChance + 0.001 });
     const p = game.join({ name: "Calm" }).player.id;
     game.start();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < RULES.heatFreeTaps; i++) {
       assert.equal(game.act(p, "ship").leaked, false);
       t += 1500;
       game.tick(1500);
     }
     assert.equal(game.snapshot().ships[0].leakCount, 0);
+  });
+
+  it("rapid unpatched tapping pushes water well past 40% in a few seconds", () => {
+    let waterSum = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const res = simulate({ shipEveryMs: 350, durationMs: 8_000, seed });
+      waterSum += res.water;
+    }
+    const avgWater = waterSum / 5;
+    assert.ok(avgWater >= 45, `expected rapid unpatched water >= 45%, got ${avgWater.toFixed(1)}%`);
   });
 
   it("exportState/importState keeps shipping heat across serverless requests", () => {

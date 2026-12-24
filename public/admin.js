@@ -32,6 +32,7 @@ const audio = window.QBRAudio || null;
 audio?.bindToggle(document.getElementById("sound-btn"));
 let lastPhaseForSound = null;
 let lastAlertSoundId = 0;
+let lastHornAt = 0;
 
 function showBanner(text) {
   els.banner.hidden = false;
@@ -58,10 +59,10 @@ function renderOcean() {
   if (!state.ships.length) {
     const empty = document.createElement("p");
     empty.className = "ocean-empty";
-    empty.textContent = "Ships pop up here as soon as the first phone boards.";
+    empty.textContent = "Thuyền sẽ xuất hiện ngay khi có người đầu tiên quét mã lên tàu.";
     els.ocean.append(empty);
     if (arch) els.ocean.append(arch);
-    els.crewCount.textContent = "Waiting for the first scan…";
+    els.crewCount.textContent = "Chờ thành viên đầu tiên quét mã…";
     return;
   }
 
@@ -181,8 +182,8 @@ function renderOcean() {
 
   const n = state.playerCount;
   els.crewCount.textContent = n === 0
-    ? "Waiting for the first scan…"
-    : `${n} crew aboard · ${state.ships.length} ship${state.ships.length === 1 ? "" : "s"}`;
+    ? "Chờ thành viên đầu tiên quét mã…"
+    : `${n} thành viên · ${state.ships.length} thuyền`;
 }
 
 function finishBadge(place) {
@@ -199,8 +200,8 @@ function finishBadge(place) {
 function renderScore() {
   const winner = shipById(state, state.winnerId);
   els.winner.textContent = winner
-    ? `${winner.name} wins the retro race!`
-    : "The fleet is in.";
+    ? `${winner.name} vô địch chặng đua!`
+    : "Cả đoàn đã về bến!";
   els.takeaway.textContent = state.takeaway || "";
   els.scoreBody.replaceChildren();
   const order = state.ranking.length ? state.ranking : state.ships.map((ship) => ship.id);
@@ -231,7 +232,10 @@ function updateSound() {
   const phase = state.phase;
   audio.setMusic(phase === "racing" ? "race" : phase === "lobby" ? "lobby" : "score");
   if (lastPhaseForSound && lastPhaseForSound !== phase) {
-    if (phase === "racing") audio.sfx.horn();
+    if (phase === "racing" && Date.now() - lastHornAt > 2000) {
+      lastHornAt = Date.now();
+      audio.sfx.horn();
+    }
     if (phase === "finished" && lastPhaseForSound === "racing") audio.sfx.fanfare();
   }
   lastPhaseForSound = phase;
@@ -249,10 +253,10 @@ function render() {
   updateSound();
   els.timer.textContent = formatTime(state.phase === "lobby" ? state.roundMs : state.timeLeft);
   els.phase.textContent = state.phase === "lobby"
-    ? `Harbor open · Round ${state.round}`
+    ? `Mở bến · Vòng ${state.round}`
     : state.phase === "racing"
-      ? "Race underway"
-      : "Scorecard";
+      ? "Đang đua!"
+      : "Bảng tổng kết";
   const racingOrLobby = state.phase !== "finished";
   els.stage.hidden = !racingOrLobby;
   els.score.hidden = racingOrLobby;
@@ -351,7 +355,13 @@ async function ensureRoom(forceNew) {
   return { session, state: created.data.state || null };
 }
 
-els.start.addEventListener("click", () => { audio?.unlock(); audio?.sfx.click(); net?.admin("start"); });
+els.start.addEventListener("click", () => {
+  audio?.unlock();
+  audio?.setMusic("race");
+  lastHornAt = Date.now();
+  audio?.sfx.horn();
+  net?.admin("start");
+});
 els.again.addEventListener("click", () => { audio?.unlock(); audio?.sfx.click(); net?.admin("again"); });
 els.clear.addEventListener("click", () => { audio?.unlock(); audio?.sfx.click(); net?.admin("clear"); });
 els.test.addEventListener("click", () => { audio?.unlock(); audio?.sfx.click(); net?.admin("testCrew"); });

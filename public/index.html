@@ -34,7 +34,7 @@
     </aside>
   </header>
 
-  <div class="banner" id="banner" hidden></div>
+  <div class="banner-wrap" aria-live="polite"><div class="banner" id="banner" hidden></div></div>
 
   <main id="stage" class="stage">
     <div class="sky-scene" aria-hidden="true">
@@ -59,7 +59,7 @@
         <path d="M0 90 V48 C40 18, 90 18, 140 46 C190 16, 250 14, 310 48 C370 12, 450 16, 520 50 C590 18, 670 14, 740 48 C810 16, 890 18, 960 50 C1030 20, 1120 22, 1200 52 V90 Z" fill="#8FBF7A" stroke="#4A2E1B" stroke-width="4" stroke-linejoin="round"/>
       </svg>
     </div>
-    <p class="crew-count" id="crew-count">Waiting for the first scan…</p>
+    <p class="crew-count" id="crew-count">Chờ thành viên đầu tiên quét mã…</p>
     <div id="ocean" class="ocean">
       <div class="finish-line" aria-hidden="true"></div>
       <div class="finish-arch" aria-hidden="true">
@@ -100,7 +100,7 @@
     <button class="btn subtle" id="test-btn" type="button">+ Test Crew</button>
     <button class="btn sound-toggle" id="sound-btn" type="button" aria-pressed="true">🔊 Sound On</button>
     <span class="conn" id="conn">Connecting…</span>
-    <span class="phase-pill" id="phase-pill">Harbor open</span>
+    <span class="phase-pill" id="phase-pill">Mở bến</span>
   </footer>
 
   <script src="/audio.js"></script>

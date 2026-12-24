@@ -56,23 +56,23 @@ const DEFAULT_NAMES = [
 ];
 
 const LEAK_LINES = [
-  "P1 Leak: Unreviewed PR!",
-  "Vibe-coded straight to prod!",
-  "AI hallucinated a dependency!",
-  "Friday 5pm hotfix!",
-  "Merge conflict breached the hull!",
-  "Skipped staging — again!",
-  "The linter filed a complaint!",
-  "Prod is the new staging!",
-  "YOLO deploy sprung a seam!",
-  "Feature flag left wide open!",
+  "Sự cố P1: PR chưa review đã merge!",
+  "Vibe-code thẳng lên Prod!",
+  "AI bịa thêm thư viện lạ!",
+  "Hotfix 5 giờ chiều thứ Sáu!",
+  "Merge conflict làm bung ván thuyền!",
+  "Bỏ qua Staging — lại nữa rồi!",
+  "Linter báo đỏ cả màn hình!",
+  "Lấy Prod làm Staging luôn!",
+  "Deploy kiểu YOLO làm hở mối nối!",
+  "Quên tắt Feature Flag rồi!",
 ];
 
 const TURBO_LINES = [
-  "AI TURBO: confidently shipping, twice as fast!",
-  "AI TURBO engaged — hold onto the changelog!",
-  "The model says this is fine. It is not fine.",
-  "AI TURBO: 2x speed, 2x leaks, zero regrets!",
+  "AI TURBO: tăng tốc gấp đôi, tự tin lên Prod!",
+  "Bật AI TURBO — giữ chặt changelog kẻo bay!",
+  "AI bảo chạy ổn đấy... mà nước vào ầm ầm!",
+  "AI TURBO: tốc độ x2, thủng tàu x2, chơi tới bến!",
 ];
 
 const RULES = {
@@ -82,12 +82,12 @@ const RULES = {
   patchCooldownMs: 460,
   shipDistance: 0.7,
   turboMultiplier: 2,
-  leakChance: 0.2,
+  leakChance: 0.34,
   turboLeakMultiplier: 2,
   maxLeaks: 6,
-  waterPerLeakPerSec: 1.85,
-  waterDrainPerSec: 1.1,
-  patchWaterRelief: 9,
+  waterPerLeakPerSec: 3.6,
+  waterDrainPerSec: 0.6,
+  patchWaterRelief: 7,
   turboMs: 10_000,
   turboUses: 2,
   sinkAt: 100,
@@ -96,17 +96,17 @@ const RULES = {
   botMinIntervalMs: 850,
   botMaxIntervalMs: 1850,
   botTurboDelayMs: 4_000,
-  // "Shipping heat": the faster a crew taps Ship Features, the faster leaks
+  // "Shipping heat": the faster a crew taps Golive Feature, the faster leaks
   // spring and the faster water pours in. Heat = accepted ship taps in the
-  // last heatWindowMs. Up to heatFreeTaps the boat behaves as before.
+  // last heatWindowMs. Up to heatFreeTaps the boat behaves at base leak odds.
   heatWindowMs: 4_000,
-  heatFreeTaps: 3,
-  heatLeakPerTap: 0.09, // leak chance multiplier +9% per extra tap
-  heatMaxLeakMult: 3.2,
-  heatWaterPerTap: 0.12, // water ingress multiplier +12% per extra tap
-  heatMaxWaterMult: 3.0,
-  heatSpringPerTapPerSec: 0.05, // chance per second per extra tap of a new leak while hot
-  heatMaxSpringChance: 0.45,
+  heatFreeTaps: 2,
+  heatLeakPerTap: 0.16, // leak chance multiplier +16% per extra tap
+  heatMaxLeakMult: 3.5,
+  heatWaterPerTap: 0.22, // water ingress multiplier +22% per extra tap
+  heatMaxWaterMult: 3.6,
+  heatSpringPerTapPerSec: 0.09, // chance per second per extra tap of a new leak while hot
+  heatMaxSpringChance: 0.6,
 };
 
 function cleanName(raw) {
@@ -278,7 +278,7 @@ function createGame(options = {}) {
     phase = "racing";
     startedAt = now();
     endsAt = startedAt + roundMs;
-    pushAlert("start", "The fleet is underway — ship fast, and keep the pumps manned!", null);
+    pushAlert("start", "Xuất bến! Golive thật nhanh và nhớ vá lỗ thủng!", null);
     return { ok: true };
   }
 
@@ -374,8 +374,8 @@ function createGame(options = {}) {
       pushAlert(
         "finish",
         place === 1
-          ? `${ship.name} crossed the 2027 Finish Line first!`
-          : `${ship.name} finished in #${place}!`,
+          ? `${ship.name} đã cán đích 2027 đầu tiên!`
+          : `${ship.name} về đích hạng #${place}!`,
         ship.id,
       );
       // Keep the race going for everyone still afloat and unfinished.
@@ -392,7 +392,7 @@ function createGame(options = {}) {
     ship.water = 100;
     ship.leaks = [];
     ship.turboUntil = 0;
-    pushAlert("sink", `${ship.name} took on too much water and sank!`, ship.id);
+    pushAlert("sink", `${ship.name} ngập nước và chìm mất rồi!`, ship.id);
     if (!stillRacing() && phase === "racing") {
       finishByTimerOrWipe("wipe");
     }
@@ -438,12 +438,12 @@ function createGame(options = {}) {
       let text;
       if (hadFinisher) {
         text = reason === "timer"
-          ? `Time! ${winner.name} crossed the 2027 Finish Line first and wins.`
-          : `${winner.name} crossed the 2027 Finish Line first and wins.`;
+          ? `Hết giờ! ${winner.name} cán đích 2027 đầu tiên và giành chiến thắng!`
+          : `${winner.name} cán đích 2027 đầu tiên và giành chiến thắng!`;
       } else {
         text = afloat.length
-          ? `Time! ${winner.name} is furthest along and still afloat.`
-          : `Every hull flooded. ${winner.name} got furthest before sinking.`;
+          ? `Hết giờ! ${winner.name} đi xa nhất và vẫn nổi!`
+          : `Cả đoàn tàu đều chìm! ${winner.name} đi xa nhất trước khi chìm.`;
       }
       pushAlert("finish", text, winnerId);
     }
@@ -519,17 +519,17 @@ function createGame(options = {}) {
     const canPatch = t - player.lastPatchAt >= RULES.patchCooldownMs;
     const canShip = t - player.lastShipAt >= RULES.shipCooldownMs;
 
-    if (canPatch && (ship.leaks.length > 0 || ship.water >= 25)) {
-      if (ship.water >= 40 || ship.leaks.length >= 3) {
+    if (canPatch && (ship.leaks.length > 0 || ship.water >= 32)) {
+      if (ship.water >= 55 || ship.leaks.length >= 4) {
         return "patch";
       }
-      if (ship.leaks.length > 0 && ship.water >= 14 && random() < 0.7) {
+      if (ship.leaks.length >= 3 && ship.water >= 28 && random() < 0.55) {
         return "patch";
       }
-      if (ship.leaks.length >= 2 && random() < 0.6) {
+      if (ship.leaks.length > 0 && ship.water >= 32 && random() < 0.45) {
         return "patch";
       }
-      if (ship.water >= 25 && random() < 0.45) {
+      if (ship.water >= 42 && random() < 0.4) {
         return "patch";
       }
     }
@@ -586,7 +586,7 @@ function createGame(options = {}) {
         const springChance = Math.min(RULES.heatMaxSpringChance, hot * RULES.heatSpringPerTapPerSec * dt);
         if (random() < springChance) {
           addLeak(ship);
-          pushAlert("leak", ship.name + " is shipping too fast - a seam sprang!", ship.id);
+          pushAlert("leak", ship.name + " golive quá tay — bung ván rồi!", ship.id);
         }
       }
       if (ship.leaks.length > 0) {
@@ -619,20 +619,20 @@ function createGame(options = {}) {
   }
 
   function takeaway() {
-    if (!winnerId) return "No winner this round — scan in and try the pumps again.";
+    if (!winnerId) return "Chưa có đội thắng vòng này — quét mã lên tàu đua lại nhé!";
     const winner = shipById(winnerId);
-    if (!winner) return "Ship fast, and keep someone on the pumps.";
-    if (winner.sunk) return "Even the furthest ship sank. Next round, patch before you ship.";
+    if (!winner) return "Golive nhanh nhưng đừng quên cử người tát nước!";
+    if (winner.sunk) return "Ngay cả thuyền đi xa nhất cũng chìm. Vòng sau nhớ vá lỗi trước khi golive!";
     if (winner.stats.patches >= winner.stats.features && winner.stats.features > 0) {
-      return "The winning crew treated quality like a speed boost.";
+      return "Đội thắng coi chất lượng là đòn bẩy tốc độ!";
     }
     if (winner.stats.turbos > 0 && winner.stats.patches > 0) {
-      return "AI Turbo helped, and the patch crew kept the hull dry.";
+      return "AI Turbo tăng tốc cực đã, còn đội vá lỗi giữ tàu luôn khô ráo!";
     }
     if (ships.some((ship) => ship.sunk)) {
-      return "Speed without patches sinks ships. The crew that balanced both won.";
+      return "Chạy nhanh mà không vá lỗi là chìm ngay. Đội cân bằng cả hai đã thắng!";
     }
-    return "Ship fast, don't sink — features move you, patches keep you afloat.";
+    return "Golive nhanh, giữ tàu nổi — tính năng đẩy thuyền, vá lỗi giữ an toàn!";
   }
 
   function snapshot() {

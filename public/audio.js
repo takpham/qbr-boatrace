@@ -21,41 +21,73 @@
   let step = 0;
   const listeners = new Set();
 
+  // iOS 17+/iPadOS 17+: allow Web Audio to play even when the hardware Silent Mode switch is on.
+  function setAudioSessionPlayback() {
+    try {
+      if (navigator.audioSession && navigator.audioSession.type !== "playback") {
+        navigator.audioSession.type = "playback";
+      }
+    } catch { /* ignore */ }
+  }
+  setAudioSessionPlayback();
+
+  function notify() {
+    listeners.forEach((fn) => { try { fn(muted, unlocked); } catch { /* ignore */ } });
+  }
+
   function ensureCtx() {
     if (!AC) return null;
+    setAudioSessionPlayback();
     if (!ctx) {
       try { ctx = new AC(); } catch { return null; }
       master = ctx.createGain();
-      master.gain.value = muted ? 0 : 1;
+      master.gain.value = muted ? 0 : 0.85;
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.value = -14;
+      comp.threshold.value = -10;
+      comp.knee.value = 12;
       comp.ratio.value = 4;
+      comp.attack.value = 0.005;
+      comp.release.value = 0.12;
       master.connect(comp);
       comp.connect(ctx.destination);
       musicBus = ctx.createGain();
-      musicBus.gain.value = 0.55;
+      musicBus.gain.value = 0.78;
       musicBus.connect(master);
       sfxBus = ctx.createGain();
-      sfxBus.gain.value = 0.9;
+      sfxBus.gain.value = 1.0;
       sfxBus.connect(master);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      ctx.addEventListener?.("statechange", () => {
+        if (ctx && ctx.state === "running" && !unlocked) {
+          unlocked = true;
+          notify();
+          if (musicMode !== "off") startScheduler();
+        }
+      });
     }
     return ctx;
   }
 
-  // Must be called synchronously from a user gesture (iOS Safari requirement).
-  function unlock() {
-    const c = ensureCtx();
+  function resumeIfNeeded(c) {
     if (!c) return;
+    // iOS Safari uses both "suspended" and "interrupted".
     if (c.state !== "running") {
       try {
         const p = c.resume();
         if (p && p.catch) p.catch(() => {});
       } catch { /* ignore */ }
     }
-    // Play a silent buffer so iOS marks the context as user-activated.
+  }
+
+  // Must be called synchronously from a user gesture (iOS Safari requirement).
+  function unlock() {
+    setAudioSessionPlayback();
+    const c = ensureCtx();
+    if (!c) return;
+    resumeIfNeeded(c);
+    // Play a 1-sample silent buffer so iOS marks the context as user-activated.
     try {
       const b = c.createBuffer(1, 1, 22050);
       const s = c.createBufferSource();
@@ -63,12 +95,28 @@
       s.connect(c.destination);
       s.start(0);
     } catch { /* ignore */ }
-    unlocked = true;
+    if (!unlocked) {
+      unlocked = true;
+      notify();
+    }
     if (musicMode !== "off") startScheduler();
   }
 
-  ["pointerdown", "touchstart", "touchend", "mousedown", "keydown", "click"].forEach((type) => {
+  ["touchstart", "touchend", "pointerdown", "mousedown", "keydown", "click"].forEach((type) => {
     window.addEventListener(type, unlock, { capture: true, passive: true });
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && ctx && !muted) {
+      setAudioSessionPlayback();
+      resumeIfNeeded(ctx);
+    }
+  });
+  window.addEventListener("pageshow", () => {
+    if (ctx && !muted) {
+      setAudioSessionPlayback();
+      resumeIfNeeded(ctx);
+    }
   });
 
   function midi(n) {
@@ -78,6 +126,7 @@
   function tone(opts) {
     const c = ctx;
     if (!c || muted) return;
+    resumeIfNeeded(c);
     const t0 = opts.at ?? c.currentTime;
     const dur = opts.dur ?? 0.15;
     const osc = c.createOscillator();
@@ -85,7 +134,7 @@
     osc.frequency.setValueAtTime(opts.freq, t0);
     if (opts.to) osc.frequency.exponentialRampToValueAtTime(opts.to, t0 + dur);
     const g = c.createGain();
-    const vol = opts.vol ?? 0.2;
+    const vol = opts.vol ?? 0.3;
     const attack = opts.attack ?? 0.005;
     g.gain.setValueAtTime(0.0001, t0);
     g.gain.exponentialRampToValueAtTime(vol, t0 + attack);
@@ -107,6 +156,7 @@
   function noise(opts) {
     const c = ctx;
     if (!c || muted) return;
+    resumeIfNeeded(c);
     const t0 = opts.at ?? c.currentTime;
     const dur = opts.dur ?? 0.2;
     const src = c.createBufferSource();
@@ -118,7 +168,7 @@
     f.Q.value = opts.q ?? 0.9;
     const g = c.createGain();
     g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(opts.vol ?? 0.2, t0 + (opts.attack ?? 0.004));
+    g.gain.exponentialRampToValueAtTime(opts.vol ?? 0.28, t0 + (opts.attack ?? 0.004));
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
     src.connect(f);
     f.connect(g);
@@ -132,69 +182,80 @@
   let combo = 0;
   const sfx = {
     ship() {
-      if (!ensureCtx() || muted) return;
+      const c = ensureCtx();
+      if (!c || muted) return;
+      resumeIfNeeded(c);
       const now = performance.now();
       combo = now - lastShipTap < 650 ? Math.min(combo + 1, 8) : 0;
       lastShipTap = now;
       const base = 520 * Math.pow(2, combo / 12);
-      const t = ctx.currentTime;
-      tone({ freq: base, to: base * 1.5, type: "triangle", dur: 0.09, vol: 0.28, at: t });
-      tone({ freq: base * 2, to: base * 2.6, type: "sine", dur: 0.07, vol: 0.1, at: t + 0.03 });
+      const t = c.currentTime;
+      tone({ freq: base, to: base * 1.5, type: "triangle", dur: 0.1, vol: 0.46, at: t });
+      tone({ freq: base * 2, to: base * 2.6, type: "sine", dur: 0.08, vol: 0.2, at: t + 0.025 });
     },
     patch() {
-      if (!ensureCtx() || muted) return;
-      const t = ctx.currentTime;
-      // hammer thump
-      tone({ freq: 190, to: 70, type: "sine", dur: 0.16, vol: 0.45, at: t });
-      // wooden snap
-      noise({ freq: 2600, dur: 0.05, vol: 0.28, at: t, q: 1.4 });
-      tone({ freq: 880, to: 620, type: "square", dur: 0.05, vol: 0.06, at: t + 0.01, filter: 1800 });
+      const c = ensureCtx();
+      if (!c || muted) return;
+      resumeIfNeeded(c);
+      const t = c.currentTime;
+      tone({ freq: 210, to: 72, type: "sine", dur: 0.16, vol: 0.58, at: t });
+      noise({ freq: 2400, dur: 0.055, vol: 0.38, at: t, q: 1.3 });
+      tone({ freq: 900, to: 620, type: "square", dur: 0.055, vol: 0.12, at: t + 0.01, filter: 2000 });
     },
     bail() {
-      if (!ensureCtx() || muted) return;
-      const t = ctx.currentTime;
-      tone({ freq: 320, to: 760, type: "sine", dur: 0.13, vol: 0.26, at: t });
-      noise({ freq: 900, to: 2600, dur: 0.22, vol: 0.16, at: t + 0.02 });
+      const c = ensureCtx();
+      if (!c || muted) return;
+      resumeIfNeeded(c);
+      const t = c.currentTime;
+      tone({ freq: 340, to: 780, type: "sine", dur: 0.14, vol: 0.42, at: t });
+      noise({ freq: 950, to: 2600, dur: 0.22, vol: 0.26, at: t + 0.02 });
     },
     turbo() {
-      if (!ensureCtx() || muted) return;
-      const t = ctx.currentTime;
-      noise({ freq: 400, to: 4200, dur: 0.38, vol: 0.22, at: t, attack: 0.12 });
+      const c = ensureCtx();
+      if (!c || muted) return;
+      resumeIfNeeded(c);
+      const t = c.currentTime;
+      noise({ freq: 400, to: 4200, dur: 0.38, vol: 0.34, at: t, attack: 0.1 });
       [72, 76, 79, 84].forEach((n, i) => {
-        tone({ freq: midi(n), type: "triangle", dur: 0.16, vol: 0.16, at: t + 0.08 + i * 0.055 });
+        tone({ freq: midi(n), type: "triangle", dur: 0.18, vol: 0.3, at: t + 0.06 + i * 0.055 });
       });
     },
     click() {
-      if (!ensureCtx() || muted) return;
-      const t = ctx.currentTime;
-      tone({ freq: 640, to: 380, type: "triangle", dur: 0.06, vol: 0.22, at: t, filter: 2200 });
-      noise({ freq: 1800, dur: 0.035, vol: 0.12, at: t });
+      const c = ensureCtx();
+      if (!c || muted) return;
+      resumeIfNeeded(c);
+      const t = c.currentTime;
+      tone({ freq: 680, to: 410, type: "triangle", dur: 0.07, vol: 0.38, at: t, filter: 2600 });
+      noise({ freq: 1800, dur: 0.04, vol: 0.22, at: t });
     },
     horn() {
-      if (!ensureCtx() || muted) return;
-      const t = ctx.currentTime;
-      // ship's horn: two detuned low saws, then a short whistle
-      [0, 7].forEach((d, i) => {
-        tone({ freq: midi(45 + d), type: "sawtooth", dur: 0.9, vol: 0.13, at: t + i * 0.0, attack: 0.08, filter: 900 });
+      const c = ensureCtx();
+      if (!c || muted) return;
+      resumeIfNeeded(c);
+      const t = c.currentTime;
+      [0, 7].forEach((d) => {
+        tone({ freq: midi(45 + d), type: "sawtooth", dur: 0.85, vol: 0.28, at: t, attack: 0.06, filter: 1100 });
       });
-      tone({ freq: 2100, to: 2500, type: "sine", dur: 0.22, vol: 0.08, at: t + 0.95 });
-      tone({ freq: 2500, to: 1900, type: "sine", dur: 0.26, vol: 0.08, at: t + 1.18 });
+      tone({ freq: 2100, to: 2500, type: "sine", dur: 0.2, vol: 0.2, at: t + 0.88 });
+      tone({ freq: 2500, to: 1900, type: "sine", dur: 0.24, vol: 0.2, at: t + 1.1 });
     },
     fanfare() {
-      if (!ensureCtx() || muted) return;
-      const t = ctx.currentTime + 0.05;
+      const c = ensureCtx();
+      if (!c || muted) return;
+      resumeIfNeeded(c);
+      const t = c.currentTime + 0.04;
       const notes = [72, 76, 79, 84, 79, 84];
       notes.forEach((n, i) => {
         const at = t + i * 0.13;
         const last = i === notes.length - 1;
-        tone({ freq: midi(n), type: "triangle", dur: last ? 0.7 : 0.16, vol: 0.2, at, bus: musicBus });
-        tone({ freq: midi(n - 12), type: "sine", dur: last ? 0.7 : 0.16, vol: 0.12, at, bus: musicBus });
+        tone({ freq: midi(n), type: "triangle", dur: last ? 0.7 : 0.17, vol: 0.34, at, bus: sfxBus });
+        tone({ freq: midi(n - 12), type: "sine", dur: last ? 0.7 : 0.17, vol: 0.22, at, bus: sfxBus });
       });
     },
   };
 
   // ---------- Background music ----------
-  // Bouncy sea-shanty-ish loop in C: I - vi - IV - V, 8 eighth-notes per bar.
+  // Bouncy sea-shanty loop in C: I - vi - IV - V, 8 eighth-notes per bar.
   const PROG = [
     { bass: 36, chord: [60, 64, 67] },
     { bass: 33, chord: [57, 60, 64] },
@@ -209,8 +270,8 @@
   ];
 
   function tempoFor(mode) {
-    if (mode === "race") return 150;
-    if (mode === "lobby") return 104;
+    if (mode === "race") return 152;
+    if (mode === "lobby") return 108;
     return 96;
   }
 
@@ -221,24 +282,20 @@
     const gentle = mode !== "race";
     const stepDur = 60 / tempoFor(mode) / 2;
 
-    // bass: root on beats, fifth on off-beats in race mode
     if (inBar % 2 === 0 || !gentle) {
       const note = inBar % 4 === 2 ? prog.bass + 7 : prog.bass;
-      tone({ freq: midi(note), type: inBar % 2 === 0 ? "triangle" : "sine", dur: stepDur * 0.9, vol: gentle ? 0.13 : 0.17, at, bus: musicBus, filter: 700 });
+      tone({ freq: midi(note), type: inBar % 2 === 0 ? "triangle" : "sine", dur: stepDur * 0.9, vol: gentle ? 0.24 : 0.3, at, bus: musicBus, filter: 850 });
     }
-    // marimba / pluck melody
     const m = MELODY[i % MELODY.length];
     if (!gentle || inBar % 2 === 0) {
-      tone({ freq: midi(m), type: "triangle", dur: stepDur * (gentle ? 1.4 : 0.8), vol: gentle ? 0.07 : 0.11, at, bus: musicBus, filter: 3200 });
-      if (!gentle) tone({ freq: midi(m + 12), type: "sine", dur: stepDur * 0.4, vol: 0.025, at, bus: musicBus });
+      tone({ freq: midi(m), type: "triangle", dur: stepDur * (gentle ? 1.35 : 0.8), vol: gentle ? 0.18 : 0.24, at, bus: musicBus, filter: 3600 });
+      if (!gentle) tone({ freq: midi(m + 12), type: "sine", dur: stepDur * 0.4, vol: 0.07, at, bus: musicBus });
     }
-    // chord stab on backbeat in race mode
     if (!gentle && (inBar === 2 || inBar === 6)) {
-      prog.chord.forEach((n) => tone({ freq: midi(n), type: "sine", dur: stepDur * 0.6, vol: 0.025, at, bus: musicBus }));
+      prog.chord.forEach((n) => tone({ freq: midi(n), type: "sine", dur: stepDur * 0.6, vol: 0.07, at, bus: musicBus }));
     }
-    // shaker / hi-hat pulse
     if (!gentle || inBar % 2 === 1) {
-      noise({ freq: 7500, filterType: "highpass", dur: inBar % 2 === 0 ? 0.03 : 0.05, vol: gentle ? 0.025 : 0.045, at, bus: musicBus });
+      noise({ freq: 7200, filterType: "highpass", dur: inBar % 2 === 0 ? 0.03 : 0.05, vol: gentle ? 0.055 : 0.085, at, bus: musicBus });
     }
   }
 
@@ -255,7 +312,7 @@
 
   function startScheduler() {
     if (!ctx || schedulerId) return;
-    nextStepTime = ctx.currentTime + 0.05;
+    nextStepTime = ctx.currentTime + 0.04;
     schedulerId = setInterval(scheduler, 40);
   }
 
@@ -276,9 +333,9 @@
     try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch { /* ignore */ }
     if (master && ctx) {
       master.gain.cancelScheduledValues(ctx.currentTime);
-      master.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, 0.03);
+      master.gain.setTargetAtTime(muted ? 0 : 0.85, ctx.currentTime, 0.03);
     }
-    listeners.forEach((fn) => { try { fn(muted); } catch { /* ignore */ } });
+    notify();
   }
 
   function bindToggle(button, opts = {}) {
@@ -290,6 +347,8 @@
         button.textContent = muted ? "🔇" : "🔊";
         button.setAttribute("aria-label", muted ? "Sound muted, tap to turn sound on" : "Sound on, tap to mute");
         button.title = muted ? "Sound muted" : "Sound on";
+      } else if (!muted && !unlocked) {
+        button.textContent = "🔊 Tap for Sound";
       } else {
         button.textContent = muted ? "🔇 Muted" : "🔊 Sound On";
       }
@@ -298,10 +357,29 @@
     listeners.add(paint);
     button.addEventListener("click", (event) => {
       event.stopPropagation();
+      const wasUnlocked = unlocked;
       unlock();
+      // If sound wasn't unlocked yet on iPad/desktop, first tap activates sound instead of muting it.
+      if (!muted && !wasUnlocked) {
+        sfx.click();
+        return;
+      }
       setMuted(!muted);
       if (!muted) sfx.click();
     });
+  }
+
+  function getDebugInfo() {
+    return {
+      state: ctx ? ctx.state : "uninitialized",
+      unlocked,
+      muted,
+      musicMode,
+      masterGain: master ? master.gain.value : 0,
+      musicBusGain: musicBus ? musicBus.gain.value : 0,
+      sfxBusGain: sfxBus ? sfxBus.gain.value : 0,
+      audioSessionType: navigator.audioSession ? navigator.audioSession.type : null,
+    };
   }
 
   window.QBRAudio = {
@@ -310,7 +388,9 @@
     setMusic,
     setMuted,
     isMuted: () => muted,
+    isUnlocked: () => unlocked,
     bindToggle,
+    getDebugInfo,
     supported: Boolean(AC),
   };
 })();
