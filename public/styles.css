@@ -919,3 +919,25 @@ h2 { margin: 0 0 0.35rem; font-size: clamp(1.4rem, 2.2vw, 2rem); }
   text-transform: uppercase;
   white-space: nowrap;
 }
+
+/* Phone race screen: roomy yellow timer pill so the time sits fully inside */
+.race-phone .hud-timer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 78px;
+  height: auto;
+  padding: 6px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  background: var(--sun);
+  white-space: nowrap;
+  line-height: 1;
+  position: relative;
+  z-index: 1;
+}
+/* Hide the decorative sun behind the race timer so only the pill shows */
+body.play:has(#race-screen:not([hidden])) .phone-sun {
+  visibility: hidden;
+}
