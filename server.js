@@ -548,7 +548,11 @@ app.post("/api/action", async (req, res) => {
     await saveRoom(room);
     broadcast(room);
   }
-  res.status(result.ok ? 200 : 400).json({ ...result, state: publicState(room) });
+  // A tap that lands inside the per-player cooldown is a normal game outcome,
+  // not an HTTP error: answer 200 with ok:false so rapid tapping doesn't spam
+  // the browser console with "Failed to load resource: 400" on polling mode.
+  const cooldown = !result.ok && result.error === "cooldown";
+  res.status(result.ok || cooldown ? 200 : 400).json({ ...result, state: publicState(room) });
 });
 
 app.post("/api/admin", async (req, res) => {
