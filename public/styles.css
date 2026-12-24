@@ -43,13 +43,18 @@ h2 { margin: 0 0 0.35rem; font-size: clamp(1.4rem, 2.2vw, 2rem); }
   font-weight: 700;
 }
 
+/* TV/host screen. Flex column (not a fixed-height grid) so the page can grow
+   past the viewport and scroll when content is taller than the screen, e.g. on
+   iPad where 100vh can be taller than the visible area. */
 .admin {
   min-height: 100vh;
-  height: 100vh;
-  display: grid;
-  grid-template-rows: auto 1fr auto;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   padding: 10px 16px 8px;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .topbar {
@@ -127,9 +132,10 @@ h2 { margin: 0 0 0.35rem; font-size: clamp(1.4rem, 2.2vw, 2rem); }
 
 .stage {
   position: relative;
+  flex: 1 0 auto;
   min-height: 0;
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(min-content, 1fr);
 }
 .sky-scene {
   position: relative;
@@ -480,6 +486,7 @@ h2 { margin: 0 0 0.35rem; font-size: clamp(1.4rem, 2.2vw, 2rem); }
 }
 
 .score {
+  flex: 1 0 auto;
   min-height: 0;
   overflow: auto;
   padding: 8px 4px 4px;
