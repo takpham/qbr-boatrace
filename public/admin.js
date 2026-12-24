@@ -51,7 +51,65 @@ function shipProgress(ship) {
   return Math.max(0, Math.min(100, Number(ship.distance) || 0));
 }
 
+// Action callouts: when a ship's golive (features) or patching count goes up
+// during a race, surge/bounce its boat and flash "Golive!" / "Patching!".
+const TV_FX_MS = 700;
+const tvFx = new Map(); // shipId -> { kind, at }
+const tvPrevStats = new Map(); // shipId -> { features, patches }
+let tvPrevPhase = null;
+let tvPrevRound = null;
+
+function trackTvActions() {
+  const racing = state.phase === "racing";
+  const fresh = tvPrevPhase !== "racing" || tvPrevRound !== state.round || !racing;
+  for (const ship of state.ships) {
+    const features = Number(ship.stats?.features) || 0;
+    const patches = Number(ship.stats?.patches) || 0;
+    const prev = tvPrevStats.get(ship.id);
+    if (!fresh && prev && !ship.sunk) {
+      if (features > prev.features) tvFx.set(ship.id, { kind: "golive", at: performance.now() });
+      else if (patches > prev.patches) tvFx.set(ship.id, { kind: "patching", at: performance.now() });
+    }
+    tvPrevStats.set(ship.id, { features, patches });
+  }
+  tvPrevPhase = state.phase;
+  tvPrevRound = state.round;
+}
+
+function applyTvFx(ship, boatWrap) {
+  const fx = tvFx.get(ship.id);
+  if (!fx) return;
+  const elapsed = performance.now() - fx.at;
+  if (elapsed >= TV_FX_MS || ship.sunk) {
+    if (elapsed >= TV_FX_MS) tvFx.delete(ship.id);
+    return;
+  }
+  const delay = (-elapsed).toFixed(0) + "ms";
+  const motion = document.createElement("div");
+  motion.className = "boat-motion fx-" + fx.kind;
+  motion.style.setProperty("--fx-delay", delay);
+  while (boatWrap.firstChild) motion.append(boatWrap.firstChild);
+  const burst = document.createElement("span");
+  burst.className = "action-burst " + fx.kind;
+  burst.style.setProperty("--fx-delay", delay);
+  motion.append(burst);
+  boatWrap.append(motion);
+  const flash = document.createElement("span");
+  flash.className = "action-flash tv " + fx.kind;
+  flash.textContent = fx.kind === "golive" ? "Golive!" : "Patching!";
+  flash.style.setProperty("--fx-delay", delay);
+  boatWrap.append(flash);
+  setTimeout(() => {
+    const cur = tvFx.get(ship.id);
+    if (cur === fx && performance.now() - fx.at >= TV_FX_MS - 5) {
+      tvFx.delete(ship.id);
+      if (state) render();
+    }
+  }, TV_FX_MS - elapsed + 10);
+}
+
 function renderOcean() {
+  trackTvActions();
   els.ocean.dataset.ships = String(state.ships.length);
   const arch = els.ocean.querySelector(".finish-arch");
   els.ocean.querySelectorAll(".wave-row, .ocean-empty").forEach((node) => node.remove());
@@ -134,6 +192,7 @@ function renderOcean() {
     const boatWrap = document.createElement("div");
     boatWrap.className = "boat-wrap";
     boatWrap.innerHTML = boatSvg(ship);
+    applyTvFx(ship, boatWrap);
 
     if (ship.leakCount > 0 && !ship.sunk) {
       for (let i = 0; i < Math.min(3, ship.leakCount); i++) {

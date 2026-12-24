@@ -390,6 +390,7 @@ function renderPhoneStage(ship, me) {
     li.append(label);
     list.append(li);
   }
+  if (phoneFx) applyPhoneFx();
 }
 
 function pulseButton(id) {
@@ -409,6 +410,51 @@ function playTapSound(action) {
     const ship = myShip();
     if (ship && ship.water > 0) setTimeout(() => audio.sfx.bail(), 70);
   } else if (action === "turbo") audio.sfx.turbo();
+}
+
+// Instant local feedback on tap (no waiting for the server round-trip).
+let phoneFx = null; // { kind, at }
+const PHONE_FX_MS = 650;
+function phoneActionFx(kind) {
+  phoneFx = { kind, at: performance.now() };
+  applyPhoneFx();
+}
+function applyPhoneFx() {
+  const stage = document.getElementById("phone-stage");
+  const boat = document.getElementById("phone-boat");
+  if (!stage || !boat || !phoneFx) return;
+  const elapsed = performance.now() - phoneFx.at;
+  if (elapsed >= PHONE_FX_MS) { phoneFx = null; return; }
+  const kind = phoneFx.kind;
+  boat.classList.remove("fx-golive", "fx-patching");
+  void boat.offsetWidth;
+  boat.classList.add(kind === "ship" ? "fx-golive" : "fx-patching");
+  boat.style.setProperty("--fx-delay", (-elapsed).toFixed(0) + "ms");
+  stage.querySelectorAll(".action-flash").forEach((n) => n.remove());
+  const flash = document.createElement("span");
+  flash.className = "action-flash " + (kind === "ship" ? "golive" : "patching");
+  flash.textContent = kind === "ship" ? "Golive!" : "Patching!";
+  flash.style.setProperty("--fx-delay", (-elapsed).toFixed(0) + "ms");
+  flash.style.setProperty("--fx-jitter", (Math.round(Math.random() * 36) - 18) + "px");
+  stage.append(flash);
+  // Sit the callout right above the boat (not at the top of the stage).
+  const sr = stage.getBoundingClientRect();
+  const br = boat.getBoundingClientRect();
+  const flashH = flash.offsetHeight || 40;
+  flash.style.top = Math.max(2, br.top - sr.top - flashH - 4) + "px";
+  flash.style.left = (br.left - sr.left + br.width / 2) + "px";
+  const burst = document.createElement("span");
+  burst.className = "action-burst " + (kind === "ship" ? "golive" : "patching");
+  burst.style.setProperty("--fx-delay", (-elapsed).toFixed(0) + "ms");
+  boat.append(burst);
+  setTimeout(() => {
+    if (phoneFx && performance.now() - phoneFx.at >= PHONE_FX_MS - 5) {
+      stage.querySelectorAll(".action-flash").forEach((n) => n.remove());
+      boat.querySelectorAll(".action-burst").forEach((n) => n.remove());
+      boat.classList.remove("fx-golive", "fx-patching");
+      phoneFx = null;
+    }
+  }, PHONE_FX_MS - elapsed + 10);
 }
 
 function tap(action) {
@@ -442,6 +488,7 @@ function tap(action) {
   }
 
   pulseButton(action === "ship" ? "ship-btn" : "patch-btn");
+  if (action === "ship" || action === "patch") phoneActionFx(action);
   net.action(action);
 }
 

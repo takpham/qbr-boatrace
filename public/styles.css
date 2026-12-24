@@ -1311,3 +1311,112 @@ body.play:has(#race-screen:not([hidden])) .phone-conn {
   right: 10px;
   font-size: 0.7rem;
 }
+
+/* ---- Action feedback: boat surge/bounce + flashing "Golive!" / "Patching!" ---- */
+.boat-motion { position: relative; height: 100%; display: flex; align-items: center; }
+.phone-boat.fx-golive .boat,
+.boat-motion.fx-golive .boat {
+  animation: fx-surge 0.55s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation-delay: var(--fx-delay, 0ms);
+}
+.phone-boat.fx-patching .boat,
+.boat-motion.fx-patching .boat {
+  animation: fx-bounce 0.6s ease-out both;
+  animation-delay: var(--fx-delay, 0ms);
+}
+@keyframes fx-surge {
+  0% { transform: translateX(0) rotate(0deg); }
+  30% { transform: translateX(16px) rotate(-7deg) scale(1.04); }
+  60% { transform: translateX(6px) rotate(2deg); }
+  100% { transform: translateX(0) rotate(0deg); }
+}
+@keyframes fx-bounce {
+  0% { transform: translateY(0) rotate(0deg); }
+  25% { transform: translateY(-12px) rotate(-5deg); }
+  50% { transform: translateY(3px) rotate(4deg); }
+  75% { transform: translateY(-4px) rotate(-2deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+.action-burst {
+  position: absolute;
+  pointer-events: none;
+  z-index: 3;
+  border-radius: 50%;
+  animation: fx-burst 0.6s ease-out both;
+  animation-delay: var(--fx-delay, 0ms);
+}
+.action-burst.golive {
+  right: -6%;
+  bottom: 6%;
+  width: 46%;
+  height: 40%;
+  background: radial-gradient(circle, rgba(255, 226, 90, 0.95) 0%, rgba(95, 206, 106, 0.75) 45%, rgba(95, 206, 106, 0) 72%);
+}
+.action-burst.patching {
+  left: 8%;
+  bottom: 0;
+  width: 70%;
+  height: 46%;
+  background: radial-gradient(circle, rgba(160, 220, 255, 0.95) 0%, rgba(43, 127, 224, 0.7) 45%, rgba(43, 127, 224, 0) 72%);
+}
+@keyframes fx-burst {
+  0% { transform: scale(0.3); opacity: 0; }
+  25% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+.action-flash {
+  position: absolute;
+  pointer-events: none;
+  z-index: 8;
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 1.9rem;
+  line-height: 1;
+  white-space: nowrap;
+  color: #fff;
+  -webkit-text-stroke: 2px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 0 3px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink);
+  animation: fx-flash 0.65s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+  animation-delay: var(--fx-delay, 0ms);
+}
+.phone-stage .action-flash {
+  top: 6px;
+  left: 50%;
+  font-size: 2.3rem;
+}
+.action-flash.golive { color: #3fd14f; }
+.action-flash.patching { color: #3aa3ff; }
+.boat-wrap .action-flash.tv {
+  left: 50%;
+  top: 50%;
+  margin-top: -14px;
+  font-size: 1.8rem;
+  z-index: 9;
+  -webkit-text-stroke: 2.5px var(--ink);
+  text-shadow: 0 3px 0 #fff8e6, 0 4px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink);
+  animation-name: fx-flash-tv;
+}
+/* TV callout: rises from the boat's sail up to just above the boat, never past the lane top. */
+@keyframes fx-flash-tv {
+  0% { transform: translate(-50%, calc(-50% + 14px)) scale(0.4) rotate(-6deg); opacity: 0; }
+  18% { transform: translate(-50%, calc(-50% - 34px)) scale(1.25) rotate(3deg); opacity: 1; }
+  36% { transform: translate(-50%, calc(-50% - 38px)) scale(0.95) rotate(-2deg); opacity: 0.6; }
+  52% { transform: translate(-50%, calc(-50% - 40px)) scale(1.08) rotate(1deg); opacity: 1; }
+  80% { transform: translate(-50%, calc(-50% - 44px)) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-50%, calc(-50% - 52px)) scale(0.9) rotate(0deg); opacity: 0; }
+}
+.boat-wrap { overflow: visible; }
+.wave-row, .lane-track, .racer { overflow: visible; }
+@keyframes fx-flash {
+  0% { transform: translate(calc(-50% + var(--fx-jitter, 0px)), 10px) scale(0.4) rotate(-6deg); opacity: 0; }
+  18% { transform: translate(calc(-50% + var(--fx-jitter, 0px)), -6px) scale(1.25) rotate(3deg); opacity: 1; }
+  36% { transform: translate(calc(-50% + var(--fx-jitter, 0px)), 0) scale(0.95) rotate(-2deg); opacity: 0.55; }
+  52% { transform: translate(calc(-50% + var(--fx-jitter, 0px)), -2px) scale(1.08) rotate(1deg); opacity: 1; }
+  80% { transform: translate(calc(-50% + var(--fx-jitter, 0px)), -10px) scale(1) rotate(0deg); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--fx-jitter, 0px)), -26px) scale(0.9) rotate(0deg); opacity: 0; }
+}
+.ocean[data-ships="5"] .boat-wrap .action-flash.tv,
+.ocean[data-ships="6"] .boat-wrap .action-flash.tv { font-size: 1.4rem; }
+.ocean[data-ships="7"] .boat-wrap .action-flash.tv,
+.ocean[data-ships="8"] .boat-wrap .action-flash.tv { font-size: 1.15rem; }
