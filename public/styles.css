@@ -13,14 +13,15 @@
   --red: #E24B3B;
   --star: #F6D34A;
   --white: #FFFcf6;
-  --display: "Fredoka", "Nunito", "Trebuchet MS", sans-serif;
+  --display: "Baloo 2", "Be Vietnam Pro", sans-serif;
+  --body: "Be Vietnam Pro", "Baloo 2", sans-serif;
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; min-height: 100%; }
 body {
-  font-family: var(--display);
+  font-family: var(--body);
   color: var(--ink);
   background: var(--cream);
   overflow-x: hidden;
@@ -1057,3 +1058,19 @@ body.play:has(#race-screen:not([hidden])) .phone-sun {
   margin-top: 2px;
 }
 .phone-progress.is-finished b { color: #b8860b; }
+
+/* Vietnamese-friendly fonts: Baloo 2 for playful display text, Be Vietnam Pro
+   (body default) for crew names, labels and small text. Both carry native
+   Vietnamese diacritics, so accented letters no longer fall back to a system font. */
+h1, h2, .brand, .timer, .hud-timer,
+.btn, .ctrl, .ctrl-title,
+.sticker b, .lane-progress b, .phone-progress b,
+.popup, .phone-boat-turbo, .ctrl-badge,
+.join-pill, .phase-pill, .banner,
+.meter b, .arch-top,
+.sunk-stamp, .ship-ticket h2,
+.eyebrow, .sound-toggle {
+  font-family: var(--display);
+}
+input, select, textarea { font-family: var(--body); }
+.sticker b { font-weight: 700; }
