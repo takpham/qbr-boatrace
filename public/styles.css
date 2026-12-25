@@ -1420,3 +1420,68 @@ body.play:has(#race-screen:not([hidden])) .phone-conn {
 .ocean[data-ships="6"] .boat-wrap .action-flash.tv { font-size: 1.4rem; }
 .ocean[data-ships="7"] .boat-wrap .action-flash.tv,
 .ocean[data-ships="8"] .boat-wrap .action-flash.tv { font-size: 1.15rem; }
+
+/* ---- TV fullscreen mode: native :fullscreen or CSS fallback .is-fullscreen (iPad/iOS) ---- */
+.admin-bar .fullscreen-toggle { background: #e6f4ff; white-space: nowrap; }
+.admin-bar .fullscreen-toggle[aria-pressed="true"] { background: #ffe7a3; }
+
+:fullscreen body.admin,
+:-webkit-full-screen body.admin,
+body.admin.is-fullscreen {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  padding: 6px 12px 6px;
+  overflow: hidden;
+  background: var(--cream);
+}
+:fullscreen,
+:-webkit-full-screen { background: var(--cream); }
+html.is-fullscreen, html.is-fullscreen body { height: 100%; overflow: hidden; }
+
+/* Compact top bar so the race / lobby / scorecard get the space. */
+:fullscreen .topbar,
+:-webkit-full-screen .topbar,
+body.admin.is-fullscreen .topbar { min-height: 0; gap: 12px; }
+:fullscreen .join-box,
+:-webkit-full-screen .join-box,
+body.admin.is-fullscreen .join-box { width: 132px; padding: 16px 8px 4px; border-radius: 16px; }
+:fullscreen .join-box img,
+:-webkit-full-screen .join-box img,
+body.admin.is-fullscreen .join-box img { width: 100px; height: 100px; }
+:fullscreen .join-url,
+:-webkit-full-screen .join-url,
+body.admin.is-fullscreen .join-url { font-size: 0.74rem; margin-top: 3px; }
+:fullscreen .brand .brand-main,
+:-webkit-full-screen .brand .brand-main,
+body.admin.is-fullscreen .brand .brand-main { font-size: clamp(2.4rem, 4.6vw, 4.2rem); }
+/* Keep the sky scene tall enough that the crew count and alert banner sit above the hills. */
+:fullscreen .sun,
+:-webkit-full-screen .sun,
+body.admin.is-fullscreen .sun { width: 80px; }
+
+/* Let the stage and ocean fill the remaining height instead of growing the page. */
+:fullscreen .stage,
+:-webkit-full-screen .stage,
+body.admin.is-fullscreen .stage { flex: 1 1 auto; min-height: 0; }
+:fullscreen .ocean,
+:-webkit-full-screen .ocean,
+body.admin.is-fullscreen .ocean { min-height: 0; }
+
+/* Scorecard: tighter spacing so 5+ squads and the controls fit without clipping. */
+:fullscreen .score,
+:-webkit-full-screen .score,
+body.admin.is-fullscreen .score { flex: 1 1 auto; min-height: 0; padding: 4px; }
+:fullscreen .score-hero,
+:-webkit-full-screen .score-hero,
+body.admin.is-fullscreen .score-hero { margin-bottom: 6px; }
+:fullscreen .score-table th,
+:fullscreen .score-table td,
+:-webkit-full-screen .score-table th,
+:-webkit-full-screen .score-table td,
+body.admin.is-fullscreen .score-table th,
+body.admin.is-fullscreen .score-table td { padding: 8px 12px; }
+
+:fullscreen .admin-bar,
+:-webkit-full-screen .admin-bar,
+body.admin.is-fullscreen .admin-bar { padding-top: 6px; flex: 0 0 auto; }

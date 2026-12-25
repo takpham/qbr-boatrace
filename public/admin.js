@@ -439,3 +439,76 @@ ensureRoom(false).then(({ session, state: initialState }) => connectHost(session
   els.conn.textContent = "Offline";
   showBanner(err.message);
 });
+
+// ---- Fullscreen mode (native Fullscreen API, with a CSS theater fallback for iPad/iOS Safari) ----
+(() => {
+  const btn = document.getElementById("fullscreen-btn");
+  if (!btn) return;
+  const root = document.documentElement;
+  let cssFullscreen = false; // fallback when native fullscreen is unavailable or rejected
+
+  const nativeElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+  const isFullscreen = () => !!nativeElement() || cssFullscreen;
+
+  function sync() {
+    const on = isFullscreen();
+    btn.textContent = on ? "✕ Exit Fullscreen" : "⛶ Fullscreen";
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+    root.classList.toggle("is-fullscreen", cssFullscreen);
+    document.body.classList.toggle("is-fullscreen", cssFullscreen);
+  }
+
+  function setCssFullscreen(on) {
+    cssFullscreen = on;
+    sync();
+  }
+
+  async function enter() {
+    const request = root.requestFullscreen || root.webkitRequestFullscreen;
+    if (request) {
+      try {
+        const result = request.call(root, { navigationUI: "hide" });
+        if (result && typeof result.then === "function") await result;
+        // Some browsers resolve without actually entering fullscreen.
+        await new Promise((r) => setTimeout(r, 60));
+        if (nativeElement()) { sync(); return; }
+      } catch (err) {
+        // fall through to CSS fallback
+      }
+    }
+    setCssFullscreen(true);
+  }
+
+  async function exit() {
+    if (nativeElement()) {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      try {
+        const result = exitFn && exitFn.call(document);
+        if (result && typeof result.then === "function") await result;
+      } catch (err) {}
+    }
+    setCssFullscreen(false);
+  }
+
+  function toggle() {
+    return isFullscreen() ? exit() : enter();
+  }
+
+  btn.addEventListener("click", () => { toggle(); });
+  document.addEventListener("fullscreenchange", sync);
+  document.addEventListener("webkitfullscreenchange", sync);
+
+  document.addEventListener("keydown", (event) => {
+    const target = event.target;
+    const typing = target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.key === "f" || event.key === "F") {
+      event.preventDefault();
+      toggle();
+    } else if (event.key === "Escape" && cssFullscreen) {
+      setCssFullscreen(false);
+    }
+  });
+
+  sync();
+})();
