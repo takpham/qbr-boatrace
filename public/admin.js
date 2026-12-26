@@ -1,6 +1,6 @@
 "use strict";
 
-const STORE = "ss-production-tv-room";
+const STORE = "qbr-tv-room";
 const qr = document.getElementById("qr");
 const joinUrlEl = document.getElementById("join-url");
 
@@ -117,10 +117,10 @@ function renderOcean() {
   if (!state.ships.length) {
     const empty = document.createElement("p");
     empty.className = "ocean-empty";
-    empty.textContent = "Thuyền sẽ xuất hiện ngay khi có người đầu tiên quét mã lên tàu.";
+    empty.textContent = "Ships pop up here as soon as the first phone boards.";
     els.ocean.append(empty);
     if (arch) els.ocean.append(arch);
-    els.crewCount.textContent = "Chờ thành viên đầu tiên quét mã…";
+    els.crewCount.textContent = "Waiting for the first scan…";
     return;
   }
 
@@ -241,8 +241,8 @@ function renderOcean() {
 
   const n = state.playerCount;
   els.crewCount.textContent = n === 0
-    ? "Chờ thành viên đầu tiên quét mã…"
-    : `${n} thành viên · ${state.ships.length} thuyền`;
+    ? "Waiting for the first scan…"
+    : `${n} crew aboard · ${state.ships.length} ship${state.ships.length === 1 ? "" : "s"}`;
 }
 
 function finishBadge(place) {
@@ -259,8 +259,8 @@ function finishBadge(place) {
 function renderScore() {
   const winner = shipById(state, state.winnerId);
   els.winner.textContent = winner
-    ? `${winner.name} vô địch chặng đua!`
-    : "Cả đoàn đã về bến!";
+    ? `${winner.name} wins the retro race!`
+    : "The fleet is in!";
   els.takeaway.textContent = state.takeaway || "";
   els.scoreBody.replaceChildren();
   const order = state.ranking.length ? state.ranking : state.ships.map((ship) => ship.id);
@@ -312,10 +312,10 @@ function render() {
   updateSound();
   els.timer.textContent = formatTime(state.phase === "lobby" ? state.roundMs : state.timeLeft);
   els.phase.textContent = state.phase === "lobby"
-    ? `Mở bến · Vòng ${state.round}`
+    ? `Harbor open · Round ${state.round}`
     : state.phase === "racing"
-      ? "Đang đua!"
-      : "Bảng tổng kết";
+      ? "Race underway"
+      : "Scorecard";
   const racingOrLobby = state.phase !== "finished";
   els.stage.hidden = !racingOrLobby;
   els.score.hidden = racingOrLobby;

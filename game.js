@@ -2,33 +2,25 @@
 
 const crypto = require("node:crypto");
 
-// Fun Vietnamese IT ship names, kept for the post-workshop revert / open-source release.
-// To revert: set SHIP_NAMES = OPEN_SOURCE_SHIP_NAMES (and restore random assignment if desired).
-const OPEN_SOURCE_SHIP_NAMES = [
-  "Thuyền Hotfix Gấp",
-  "Tàu Deploy Thứ Sáu",
-  "Tàu Prod Không Bug",
-  "Chiến Hạm AI Ops",
-  "Đò Cloud 99.9%",
-  "Thuyền Sprint Cuối",
-  "Tàu Microservice",
-  "Tàu Rollback Nhanh",
-  "Ghe Tech Debt",
-  "Ghe Standup Sáng",
-  "Tàu Pager Kêu",
-  "Đò Canary Release",
-];
-
-// Workshop squad names, assigned in this exact order as ships open (1st ship = Alpha, ...).
+// Fun English IT / boat names. Each room draws from a shuffled copy of this
+// pool so ships get unique names; extra ships beyond the pool get a numbered suffix.
 const SHIP_NAMES = [
-  "Alpha",
-  "Beta",
-  "Gamma",
-  "Epsilon",
-  "iProtek",
-  "MyTechcomLife",
-  "SharedPlatform",
-  "AILab",
+  "S.S. Hotfix",
+  "H.M.S. Agile",
+  "M.V. Tech Debt",
+  "S.S. Vibe Code",
+  "U.S.S. Deploy Friday",
+  "R.M.S. Scope Creep",
+  "S.S. Standup",
+  "H.M.S. Rollback",
+  "M.V. On-Call",
+  "S.S. Canary",
+  "U.S.S. Blue Green",
+  "R.M.S. Legacy",
+  "S.S. Feature Flag",
+  "H.M.S. Staging",
+  "M.V. Merge Conflict",
+  "S.S. Changelog",
 ];
 
 const SHIP_COLORS = [
@@ -46,73 +38,64 @@ const SHIP_COLORS = [
   { color: "#d4a574", sail: "#d4a574" },
 ];
 
-// Ships 1-8 get the squad names in order; beyond that, fall back to the open-source names.
-function shipNameForIndex(index) {
-  if (index < SHIP_NAMES.length) return SHIP_NAMES[index];
-  const k = index - SHIP_NAMES.length;
-  const base = OPEN_SOURCE_SHIP_NAMES[k % OPEN_SOURCE_SHIP_NAMES.length];
-  const lap = Math.floor(k / OPEN_SOURCE_SHIP_NAMES.length);
-  return lap === 0 ? base : `${base} ${lap + 1}`;
-}
-
-const SHIP_DEFS = SHIP_COLORS.map((c, i) => ({ name: shipNameForIndex(i), ...c }));
+const SHIP_DEFS = SHIP_COLORS.map((c, i) => ({ name: SHIP_NAMES[i % SHIP_NAMES.length], ...c }));
 
 const CHARACTERS = [
-  { id: "captain", title: "Thuyền Trưởng Prod", glyph: "⚓" },
-  { id: "patcher", title: "Trùm Hotfix", glyph: "🔧" },
-  { id: "vibe", title: "Thánh Vibe Code", glyph: "✨" },
-  { id: "sre", title: "Cụ SRE", glyph: "🛟" },
-  { id: "ai", title: "Thánh Prompt", glyph: "🤖" },
-  { id: "nav", title: "Thầy Kiến Trúc", glyph: "🧭" },
-  { id: "qa", title: "Anh QA", glyph: "🔭" },
-  { id: "gunner", title: "Thần Rollback", glyph: "💥" },
+  { id: "captain", title: "Captain Prod", glyph: "⚓" },
+  { id: "patcher", title: "Chief Patcher", glyph: "🔧" },
+  { id: "vibe", title: "10x Vibe Coder", glyph: "✨" },
+  { id: "sre", title: "SRE Bosun", glyph: "🛟" },
+  { id: "ai", title: "AI First Mate", glyph: "🤖" },
+  { id: "nav", title: "Principal Navigator", glyph: "🧭" },
+  { id: "qa", title: "QA Lookout", glyph: "🔭" },
+  { id: "gunner", title: "Hotfix Gunner", glyph: "💥" },
 ];
 
 const DEFAULT_NAMES = [
-  "Thánh Deploy",
-  "Cụ DevOps",
-  "Chị PM",
-  "Anh QA",
-  "Bé Intern",
-  "Sếp Deadline",
-  "Bác DBA",
-  "Cô Scrum",
-  "Thánh Merge",
-  "Anh Fullstack",
-  "Chú Fix Bug",
-  "Ông Cloud",
-  "Bà Audit",
-  "Cậu Commit",
-  "Chị Data",
-  "Anh Infra",
-  "Sếp KPI",
-  "Cô Agile",
-  "Bác Security",
-  "Bé Tester",
-  "Thánh Prompt",
-  "Thần Rollback",
-  "Chị BA",
-  "Anh Support",
+  "Salty Commit",
+  "Byte Buccaneer",
+  "Patch Pirate",
+  "Logbook Lou",
+  "Kanban Kid",
+  "Rollback Rita",
+  "Standup Sam",
+  "Cache Carl",
+  "Proxy Pam",
+  "Daemon Dan",
+  "Sprint Sprite",
+  "Null Pointer Ned",
+  "Merge Morgan",
+  "Cloud Casey",
+  "Audit Avery",
+  "Infra Indy",
+  "Agile Alex",
+  "Secure Sky",
+  "Tester Tess",
+  "Prompt Parker",
+  "Hotfix Harper",
+  "Data Drew",
+  "Support Sage",
+  "Shipwright Sid",
 ];
 
 const LEAK_LINES = [
-  "Sự cố P1: PR chưa review đã merge!",
-  "Vibe-code thẳng lên Prod!",
-  "AI bịa thêm thư viện lạ!",
-  "Hotfix 5 giờ chiều thứ Sáu!",
-  "Merge conflict làm bung ván thuyền!",
-  "Bỏ qua Staging — lại nữa rồi!",
-  "Linter báo đỏ cả màn hình!",
-  "Lấy Prod làm Staging luôn!",
-  "Deploy kiểu YOLO làm hở mối nối!",
-  "Quên tắt Feature Flag rồi!",
+  "P1 leak: unreviewed PR already merged!",
+  "Vibe-coded straight to prod!",
+  "AI hallucinated a dependency!",
+  "Friday 5pm hotfix!",
+  "Merge conflict breached the hull!",
+  "Skipped staging — again!",
+  "The linter filed a complaint!",
+  "Prod is the new staging!",
+  "YOLO deploy sprung a seam!",
+  "Feature flag left wide open!",
 ];
 
 const TURBO_LINES = [
-  "AI TURBO: tăng tốc gấp đôi, tự tin lên Prod!",
-  "Bật AI TURBO — giữ chặt changelog kẻo bay!",
-  "AI bảo chạy ổn đấy... mà nước vào ầm ầm!",
-  "AI TURBO: tốc độ x2, thủng tàu x2, chơi tới bến!",
+  "AI TURBO: confidently shipping, twice as fast!",
+  "AI TURBO engaged — hold onto the changelog!",
+  "The model says this is fine. It is not fine.",
+  "AI TURBO: 2x speed, 2x leaks, zero regrets!",
 ];
 
 const RULES = {
@@ -162,6 +145,21 @@ function pick(list, random) {
   return list[Math.floor(random() * list.length) % list.length];
 }
 
+function shuffle(list, random) {
+  const copy = list.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1)) % (i + 1);
+    const swap = copy[i];
+    copy[i] = copy[j];
+    copy[j] = swap;
+  }
+  return copy;
+}
+
+function cryptoRandomUnit() {
+  return crypto.randomBytes(4).readUInt32BE(0) / 0x100000000;
+}
+
 function clamp(n, min, max) {
   return Math.max(min, Math.min(max, n));
 }
@@ -169,6 +167,11 @@ function clamp(n, min, max) {
 function createGame(options = {}) {
   const now = options.now || (() => Date.now());
   const random = options.random || Math.random;
+  // Name draws use their own RNG so shuffling ships does not disturb leak rolls.
+  const nameRandom = options.nameRandom || cryptoRandomUnit;
+  const shipNamePool = Array.isArray(options.shipNames) && options.shipNames.length
+    ? options.shipNames.map((name) => String(name))
+    : SHIP_NAMES;
   const roundMs = options.roundMs || RULES.roundMs;
   const idFactory = options.idFactory || (() => cryptoRandom());
 
@@ -183,6 +186,32 @@ function createGame(options = {}) {
   let alerts = [];
   let alertSeq = 1;
   let nameSeq = 1;
+  let nameDeck = shuffle(shipNamePool, nameRandom);
+  let overflowSeq = 0;
+
+  function resetNameDeck() {
+    nameDeck = shuffle(shipNamePool, nameRandom);
+    overflowSeq = 0;
+  }
+
+  function nextShipName() {
+    if (nameDeck.length) return nameDeck.pop();
+    const base = shipNamePool[overflowSeq % shipNamePool.length];
+    const lap = Math.floor(overflowSeq / shipNamePool.length) + 2;
+    overflowSeq += 1;
+    return `${base} ${lap}`;
+  }
+
+  function restoreNameDeck(data) {
+    if (Array.isArray(data?.nameDeck)) {
+      nameDeck = data.nameDeck.map((name) => String(name));
+      overflowSeq = Number(data.overflowSeq) || 0;
+      return;
+    }
+    const used = new Set(ships.map((ship) => ship.name));
+    nameDeck = shipNamePool.filter((name) => !used.has(name));
+    overflowSeq = Math.max(0, ships.length - (shipNamePool.length - nameDeck.length));
+  }
 
   function cryptoRandom() {
     return crypto.randomBytes(24).toString("hex");
@@ -218,7 +247,7 @@ function createGame(options = {}) {
     const ship = {
       id: `ship-${index + 1}`,
       number: index + 1,
-      name: shipNameForIndex(index),
+      name: nextShipName(),
       color: def.color,
       sail: def.sail,
       crew: [],
@@ -318,7 +347,7 @@ function createGame(options = {}) {
     phase = "racing";
     startedAt = now();
     endsAt = startedAt + roundMs;
-    pushAlert("start", "Xuất bến! Golive thật nhanh và nhớ vá lỗ thủng!", null);
+    pushAlert("start", "Cast off! Golive fast, and keep patching those leaks!", null);
     return { ok: true };
   }
 
@@ -341,6 +370,7 @@ function createGame(options = {}) {
     startedAt = 0;
     endsAt = 0;
     nameSeq = 1;
+    resetNameDeck();
     return { ok: true };
   }
 
@@ -414,8 +444,8 @@ function createGame(options = {}) {
       pushAlert(
         "finish",
         place === 1
-          ? `${ship.name} đã cán đích 2027 đầu tiên!`
-          : `${ship.name} về đích hạng #${place}!`,
+          ? `${ship.name} crossed the 2027 Finish Line first!`
+          : `${ship.name} finished in #${place}!`,
         ship.id,
       );
       // Keep the race going for everyone still afloat and unfinished.
@@ -432,7 +462,7 @@ function createGame(options = {}) {
     ship.water = 100;
     ship.leaks = [];
     ship.turboUntil = 0;
-    pushAlert("sink", `${ship.name} ngập nước và chìm mất rồi!`, ship.id);
+    pushAlert("sink", `${ship.name} took on too much water and sank!`, ship.id);
     if (!stillRacing() && phase === "racing") {
       finishByTimerOrWipe("wipe");
     }
@@ -478,12 +508,12 @@ function createGame(options = {}) {
       let text;
       if (hadFinisher) {
         text = reason === "timer"
-          ? `Hết giờ! ${winner.name} cán đích 2027 đầu tiên và giành chiến thắng!`
-          : `${winner.name} cán đích 2027 đầu tiên và giành chiến thắng!`;
+          ? `Time! ${winner.name} crossed the 2027 Finish Line first and wins.`
+          : `${winner.name} crossed the 2027 Finish Line first and wins.`;
       } else {
         text = afloat.length
-          ? `Hết giờ! ${winner.name} đi xa nhất và vẫn nổi!`
-          : `Cả đoàn tàu đều chìm! ${winner.name} đi xa nhất trước khi chìm.`;
+          ? `Time! ${winner.name} is furthest along and still afloat.`
+          : `Every hull flooded. ${winner.name} got furthest before sinking.`;
       }
       pushAlert("finish", text, winnerId);
     }
@@ -626,7 +656,7 @@ function createGame(options = {}) {
         const springChance = Math.min(RULES.heatMaxSpringChance, hot * RULES.heatSpringPerTapPerSec * dt);
         if (random() < springChance) {
           addLeak(ship);
-          pushAlert("leak", ship.name + " golive quá tay — bung ván rồi!", ship.id);
+          pushAlert("leak", `${ship.name} golived too hard — the hull just split!`, ship.id);
         }
       }
       if (ship.leaks.length > 0) {
@@ -659,20 +689,20 @@ function createGame(options = {}) {
   }
 
   function takeaway() {
-    if (!winnerId) return "Chưa có đội thắng vòng này — quét mã lên tàu đua lại nhé!";
+    if (!winnerId) return "No winner this round — scan in and race again.";
     const winner = shipById(winnerId);
-    if (!winner) return "Golive nhanh nhưng đừng quên cử người tát nước!";
-    if (winner.sunk) return "Ngay cả thuyền đi xa nhất cũng chìm. Vòng sau nhớ vá lỗi trước khi golive!";
+    if (!winner) return "Golive fast, and keep someone on the pumps.";
+    if (winner.sunk) return "Even the furthest ship sank. Next round, patch before you golive.";
     if (winner.stats.patches >= winner.stats.features && winner.stats.features > 0) {
-      return "Đội thắng coi chất lượng là đòn bẩy tốc độ!";
+      return "The winning crew treated quality like a speed boost.";
     }
     if (winner.stats.turbos > 0 && winner.stats.patches > 0) {
-      return "AI Turbo tăng tốc cực đã, còn đội vá lỗi giữ tàu luôn khô ráo!";
+      return "AI Turbo helped, and the patch crew kept the hull dry.";
     }
     if (ships.some((ship) => ship.sunk)) {
-      return "Chạy nhanh mà không vá lỗi là chìm ngay. Đội cân bằng cả hai đã thắng!";
+      return "Speed without patches sinks ships. The crew that balanced both won.";
     }
-    return "Golive nhanh, giữ tàu nổi — tính năng đẩy thuyền, vá lỗi giữ an toàn!";
+    return "Golive fast, don't sink — features move you, patches keep you afloat.";
   }
 
   function snapshot() {
@@ -750,6 +780,8 @@ function createGame(options = {}) {
       alerts,
       alertSeq,
       nameSeq,
+      nameDeck,
+      overflowSeq,
     };
   }
 
@@ -774,6 +806,7 @@ function createGame(options = {}) {
     alerts = Array.isArray(data.alerts) ? data.alerts : [];
     alertSeq = Number(data.alertSeq) || 1;
     nameSeq = Number(data.nameSeq) || 1;
+    restoreNameDeck(data);
   }
 
   return {
@@ -798,6 +831,7 @@ function createGame(options = {}) {
 module.exports = {
   createGame,
   SHIP_DEFS,
+  SHIP_NAMES,
   CHARACTERS,
   RULES,
   cleanName,

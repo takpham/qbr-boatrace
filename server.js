@@ -19,9 +19,9 @@ const ROOM_IDLE_MS = Number(process.env.ROOM_IDLE_MS) > 0
   : 2 * 60 * 60 * 1000;
 const MAX_ROOMS = 32;
 
-const SUPABASE_URL = (process.env.SS_PROD_SUPABASE_URL || "").replace(/\/$/, "");
-const SUPABASE_ANON_KEY = process.env.SS_PROD_SUPABASE_ANON_KEY || "";
-const SUPABASE_DB_SECRET = process.env.SS_PROD_DB_SECRET || "";
+const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "";
+const SUPABASE_DB_SECRET = process.env.SUPABASE_DB_SECRET || "";
 const HAS_SUPABASE = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && SUPABASE_DB_SECRET);
 
 const REDIS_URL = (process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL || "").replace(/\/$/, "");
@@ -210,7 +210,7 @@ async function loadRoom(roomId) {
   }
   if (HAS_REDIS) {
     try {
-      const raw = await redisCommand(["GET", `ssprod:room:${id}`]);
+      const raw = await redisCommand(["GET", `qbr:room:${id}`]);
       if (!raw) return null;
       const room = deserializeRoom(raw);
       rooms.set(id, room);
@@ -240,7 +240,7 @@ async function saveRoom(room) {
   }
   if (HAS_REDIS) {
     try {
-      await redisCommand(["SET", `ssprod:room:${room.id}`, serializeRoom(room), "EX", String(ROOM_TTL_SECONDS)]);
+      await redisCommand(["SET", `qbr:room:${room.id}`, serializeRoom(room), "EX", String(ROOM_TTL_SECONDS)]);
     } catch {
       /* keep in-memory copy */
     }

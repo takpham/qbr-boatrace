@@ -56,7 +56,7 @@ describe("keep racing until the timer runs out", () => {
     assert.equal(state.ships[1].finished, false);
     assert.equal(state.ships[1].finishPlace, null);
     assert.ok(state.timeLeft > 0);
-    assert.ok(state.alerts.some((a) => a.text === `${ship1.name} đã cán đích 2027 đầu tiên!`));
+    assert.ok(state.alerts.some((a) => a.text === `${ship1.name} crossed the 2027 Finish Line first!`));
     assert.equal(ship2.finished, false);
 
     // The other boat can still sail while the clock runs.
@@ -81,7 +81,7 @@ describe("keep racing until the timer runs out", () => {
     assert.equal(state.ships[1].finishPlace, 2);
     assert.equal(state.ships[0].status, "Winner");
     assert.equal(state.ships[1].status, "Finished");
-    assert.ok(state.alerts.some((a) => a.text === `${ship2.name} về đích hạng #2!`));
+    assert.ok(state.alerts.some((a) => a.text === `${ship2.name} finished in #2!`));
   });
 
   it("keeps racing while a third boat is still afloat, and ranks finishers by finish time", () => {

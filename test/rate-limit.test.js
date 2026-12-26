@@ -60,7 +60,7 @@ test("one visitor flooding messages does not stall another player's move", async
     const joined = await fetch(`http://127.0.0.1:${port}/api/join`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Lan", roomId: room.roomId }),
+      body: JSON.stringify({ name: "Mina", roomId: room.roomId }),
     }).then((res) => res.json());
     assert.equal(joined.ok, true);
 

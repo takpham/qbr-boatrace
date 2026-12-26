@@ -2,7 +2,7 @@
 
 const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { createGame } = require("../game");
+const { createGame, SHIP_NAMES } = require("../game");
 
 function harness(overrides = {}) {
   let t = 1_000_000;
@@ -31,10 +31,11 @@ describe("boarding", () => {
     assert.equal(state.ships.length, 2);
     assert.equal(state.ships[0].crew.length, 4);
     assert.equal(state.ships[1].crew.length, 1);
-    assert.equal(state.ships[0].name, "Alpha");
-    assert.equal(state.ships[1].name, "Beta");
+    assert.ok(SHIP_NAMES.includes(state.ships[0].name));
+    assert.ok(SHIP_NAMES.includes(state.ships[1].name));
+    assert.notEqual(state.ships[0].name, state.ships[1].name);
     assert.equal(joined[4].player.shipId, state.ships[1].id);
-    assert.equal(joined[0].player.character.title, "Thuyền Trưởng Prod");
+    assert.equal(joined[0].player.character.title, "Captain Prod");
   });
 
   it("reconnects the same token to the same ship and character", () => {
@@ -141,7 +142,7 @@ describe("race actions", () => {
     assert.equal(done.phase, "finished");
     assert.equal(done.ships[0].status, "Winner");
     assert.ok(done.ships[0].distance >= 100);
-    assert.match(done.takeaway, /Golive|chất lượng|Turbo|vá lỗi|thắng/i);
+    assert.match(done.takeaway, /Golive|quality|Turbo|patch|won|afloat/i);
   });
 
   it("ends on the timer with the furthest afloat ship", () => {
