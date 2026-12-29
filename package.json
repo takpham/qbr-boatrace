@@ -1,8 +1,9 @@
 {
-  "name": "ss-production",
+  "name": "qbr-boat-race",
   "version": "1.0.0",
-  "private": true,
-  "description": "QBR · Quarterly Boat Race — a real-time party game for an IT leadership offsite retro.",
+  "private": false,
+  "description": "QBR · Quarterly Boat Race — a real-time party game for an IT leadership retro.",
+  "license": "MIT",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

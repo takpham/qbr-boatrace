@@ -1,13 +1,22 @@
 # QBR · Quarterly Boat Race
 
-Ship Fast, Don't Sink — a real-time party game for an IT leadership offsite retro.
+Ship Fast, Don't Sink — a real-time party game for an IT leadership retro.
+
+Crews race cartoon boats to the 2027 finish line. Golive features to move, patch leaks before the hull floods, and spend AI Turbo when you want twice the speed and twice the risk.
 
 ## Play
 
-1. Open the big screen at `/`. It opens a room automatically.
-2. Players scan the QR code, which opens `/play?room=...` for that room.
-3. Each ship holds 4 crew. The next scan after a full ship pops up the next ship.
-4. Start the 90-second race. Crews ship features, patch leaks, and spend AI Turbo.
+1. Open the big screen at `/`. It creates a room and shows a QR code.
+2. Players scan the QR code. That opens `/play?room=...` on their phones.
+3. Each ship holds 4 crew. The next scan after a full ship launches the next boat, with a random English name.
+4. On the host screen, press **Start**. The race lasts 90 seconds.
+5. Phone controls:
+   - **AI TURBO** on top: 2x speed and 2x leak risk, two charges per crew.
+   - **Patching! / Bailing** on the bottom left: plug a leak and bail water.
+   - **Golive! / Shipping** on the bottom right: move the boat forward, and maybe spring a leak.
+6. After the round, the scorecard shows distance, golive features, patches, turbo uses, and a short retro takeaway.
+
+The host screen also has Sound, Fullscreen (`F` / `Esc`), Play Again, Clear Room, New Room, and + Test Crew.
 
 ## Run locally
 
@@ -16,7 +25,7 @@ npm install
 npm start
 ```
 
-Then open `http://localhost:3000`.
+Then open [http://localhost:3000](http://localhost:3000).
 
 Optional: `ROUND_SECONDS=20 npm start` shortens a round for a dry run.
 
@@ -26,14 +35,19 @@ Optional: `ROUND_SECONDS=20 npm start` shortens a round for a dry run.
 npm test
 ```
 
-## Vercel Deployment
+## Deploy
 
-- Static files in `public/` are served directly from Vercel's CDN (`/play` rewrites to `/play.html`).
-- API routes (`/api/*`, `/health`) run via `api/index.js` pinned to `sin1` (Singapore).
-- On Vercel, clients automatically use low-latency adaptive HTTP polling (`/api/config` returns `realtime: "poll"`) with lazy server-side race ticking on every request.
-- For multi-instance persistence across cold starts, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` / `KV_REST_API_TOKEN`) in Vercel Environment Variables. Without them, rooms run in-memory on the single-region Fluid Compute instance.
+The app is a small Node/Express server with static files in `public/`.
+
+- Locally, the TV and phones talk over WebSockets, with HTTP polling as a fallback.
+- On Vercel, static files are served from the CDN (`/play` rewrites to `/play.html`) and API routes run through `api/index.js`. Clients switch to adaptive HTTP polling.
+- For persistence across serverless instances, set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (or `KV_REST_API_URL` / `KV_REST_API_TOKEN`). You can also set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_DB_SECRET` if you already store rooms in Supabase. Without a shared store, rooms stay in memory on one process.
 
 ## Controls
 
-- Admin screen: Start Race, Play Again, Clear Room, Add Test Crew
-- Phone: Ship Feature, Patch Leak, AI Turbo
+- Host screen: Start, Play Again, Clear Room, New Room, + Test Crew, Sound, Fullscreen
+- Phone: Golive / Shipping, Patching / Bailing, AI Turbo
+
+## License
+
+MIT. See [LICENSE](LICENSE).

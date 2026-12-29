@@ -1,7 +1,7 @@
 "use strict";
 
 const roomId = new URLSearchParams(window.location.search).get("room") || "";
-const STORE = roomId ? `ss-production-player:${roomId}` : "ss-production-player";
+const STORE = roomId ? `qbr-player:${roomId}` : "qbr-player";
 const screens = {
   join: document.getElementById("join-screen"),
   wait: document.getElementById("wait-screen"),

@@ -58,7 +58,7 @@ test("Vercel polling mode registers AI Turbo, syncs state on 400, and ticks test
     const joined = await fetch(`${base}/api/join`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Lan", roomId: room.roomId }),
+      body: JSON.stringify({ name: "Mina", roomId: room.roomId }),
     }).then((r) => r.json());
     assert.equal(joined.ok, true);
 

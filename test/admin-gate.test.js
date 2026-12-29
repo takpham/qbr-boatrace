@@ -96,10 +96,10 @@ test("TV host session controls one room, and players cannot run host actions", a
     const joined = await fetch(`http://127.0.0.1:${port}/api/join`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Lan", roomId: room.roomId }),
+      body: JSON.stringify({ name: "Mina", roomId: room.roomId }),
     }).then((res) => res.json());
     assert.equal(joined.ok, true);
-    assert.equal(joined.player.name, "Lan");
+    assert.equal(joined.player.name, "Mina");
 
     const crewed = await fetch(`http://127.0.0.1:${port}/api/admin`, {
       method: "POST",
