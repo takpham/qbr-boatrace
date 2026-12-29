@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "private": false,
   "description": "QBR · Quarterly Boat Race — a real-time party game for an IT leadership retro.",
+  "license": "MIT",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

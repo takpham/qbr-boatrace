@@ -47,3 +47,7 @@ The app is a small Node/Express server with static files in `public/`.
 
 - Host screen: Start, Play Again, Clear Room, New Room, + Test Crew, Sound, Fullscreen
 - Phone: Golive / Shipping, Patching / Bailing, AI Turbo
+
+## License
+
+MIT. See [LICENSE](LICENSE).

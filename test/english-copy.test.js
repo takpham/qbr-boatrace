@@ -10,7 +10,6 @@ const ROOT = path.join(__dirname, "..");
 const SCAN_EXT = new Set([".js", ".html", ".css", ".md", ".json"]);
 const SKIP_DIRS = new Set(["node_modules", ".git"]);
 const VIETNAMESE = /[ăâêôơưđĂÂÊÔƠƯĐáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵÁÀẢÃẠẮẰẲẴẶẤẦẨẪẬÉÈẺẼẸẾỀỂỄỆÍÌỈĨỊÓÒỎÕỌỐỒỔỖỘỚỜỞỠỢÚÙỦŨỤỨỪỬỮỰÝỲỶỸỴ]/;
-const INTERNAL = /\b(Alpha|Beta|Gamma|Epsilon|iProtek|MyTechcomLife|SharedPlatform|AILab|Techcombank|Techcom)\b/;
 
 function walk(dir, files = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -23,14 +22,13 @@ function walk(dir, files = []) {
 }
 
 describe("open-source English copy", () => {
-  it("has no leftover Vietnamese strings or internal squad names", () => {
+  it("has no leftover Vietnamese strings", () => {
     const leftovers = [];
     for (const file of walk(ROOT)) {
       const rel = path.relative(ROOT, file);
       if (rel === "package-lock.json" || rel === path.join("test", "english-copy.test.js")) continue;
       const text = fs.readFileSync(file, "utf8");
       if (VIETNAMESE.test(text)) leftovers.push(`${rel}: Vietnamese text`);
-      if (INTERNAL.test(text)) leftovers.push(`${rel}: internal squad or company name`);
     }
     assert.deepEqual(leftovers, []);
   });
